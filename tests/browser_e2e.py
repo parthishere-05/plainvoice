@@ -152,5 +152,27 @@ class BrowserEditorTests(unittest.TestCase):
         self.assertTrue(self.page.get_by_role("button", name="Copy review").is_visible())
 
 
+    def test_first_visit_guide_and_github_link_are_visible(self):
+        self.assertTrue(self.page.get_by_role("heading", name="How to use Plainvoice").is_visible())
+        self.assertTrue(self.page.get_by_role("heading", name="Specific beats impressive-sounding.").is_visible())
+        self.assertTrue(self.page.get_by_role("button", name="Try the sample").is_visible())
+        self.assertEqual(
+            self.page.get_by_role("link", name="GitHub ↗").get_attribute("href"),
+            "https://github.com/parthishere-05/plainvoice",
+        )
+
+    def test_top_sample_button_loads_example_into_editor(self):
+        self.page.get_by_role("button", name="Try the sample").click()
+        self.assertIn("I am passionate about innovation", self.page.get_by_label("Paste or write your draft").input_value())
+        self.assertGreater(int(self.page.locator("#word-count").inner_text().split()[0]), 0)
+
+    def test_control_enter_submits_review(self):
+        editor = self.page.get_by_label("Paste or write your draft")
+        editor.fill("I am passionate about building practical systems.")
+        editor.press("Control+Enter")
+        self.page.get_by_text("Reviewed", exact=True).wait_for()
+        self.assertTrue(self.page.locator("#report").is_visible())
+
+
 if __name__ == "__main__":
     unittest.main()
