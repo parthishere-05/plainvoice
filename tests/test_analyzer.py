@@ -140,8 +140,8 @@ Furthermore, code point two.
 
     def test_repeated_opening_finding_shows_all_relevant_openings(self):
         draft = (
-            "I am a student who built Nova.\\n\\n"
-            "I am also developing MeetMind.\\n\\n"
+            "I am a student who built Nova.\n\n"
+            "I am also developing MeetMind.\n\n"
             "I am applying to the lab."
         )
         report = review_text(draft)
