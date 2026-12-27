@@ -21,9 +21,20 @@ python -m pip install -e .
 plainvoice-web
 ```
 
-Open **http://127.0.0.1:8000** in your browser. The server binds exclusively to the IPv4 loopback address (127.0.0.1); it does not provide a LAN or public-network bind option. Use `--port 8001` to choose another local port. Paste a draft and select **Review draft**. The interface shows word, paragraph and sentence counts, rule-based findings, excerpts, and revision questions. You can copy the report or load the sample draft.
+Open **http://127.0.0.1:8000** in your browser. Local mode binds exclusively to the IPv4 loopback address (127.0.0.1); it does not provide LAN access. Use `--port 8001` to choose another local port. Paste a draft and select **Review draft**. The interface shows word, paragraph and sentence counts, rule-based findings, excerpts, and revision questions.
 
-The browser interface sends text to the local Python process on your machine. The current version does not save drafts or call an external AI API. The server rejects requests above 1 MB, drafts above 240,000 characters, and drafts above 10,000 lines; it also applies a 10-second socket timeout. Do not expose the server to a public network without adding authentication, TLS, request controls, and a suitable deployment/privacy policy. See [SECURITY.md](SECURITY.md) before reporting a vulnerability or considering deployment.
+### Public hosting
+
+The same server can run behind a hosting provider such as Render. Configure the service with:
+
+- Build command: `python -m pip install .`
+- Start command: `plainvoice-web`
+- Host: `0.0.0.0` (Render supplies the `PORT` environment variable)
+- `PLAINVOICE_ALLOWED_HOSTS`: a comma-separated list of exact public hostnames, without schemes or paths (for example, `plainvoice-example.onrender.com`).
+
+The server rejects unknown Host and Origin values, exposes `/healthz` for platform health checks, limits request size and review concurrency, and applies a conservative in-process request ceiling. That ceiling is shared by all visitors to one instance, resets on restart, and is not a substitute for a distributed rate limiter or edge-level abuse protection. Keep the public hostname allowlist exact; do not use wildcards.
+
+**Privacy:** In public mode, draft text is transmitted over HTTPS to the hosted Plainvoice server for processing. The application does not save drafts or log request content. The hosting provider and network infrastructure may still process connection metadata. Do not paste confidential or regulated information into a public instance.
 
 ## CLI
 

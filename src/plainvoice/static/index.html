@@ -4,14 +4,14 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#f5f4f0">
-  <meta name="description" content="A private, local-first writing review workspace.">
+  <meta name="description" content="A focused editorial review workspace for clearer, more specific writing.">
   <title>Plainvoice — writing, with your voice intact</title>
   <link rel="stylesheet" href="/styles.css">
 </head>
 <body>
   <header class="topbar">
     <a class="brand" href="/" aria-label="Plainvoice home"><span class="brand-mark">p.</span><span>plainvoice</span></a>
-    <div class="top-note"><span class="privacy-dot"></span> Local review · No account required</div>
+    <div class="top-note"><span class="privacy-dot"></span> Editorial review · No account required</div>
   </header>
 
   <main class="shell">
@@ -33,13 +33,13 @@
         <label class="sr-only" for="draft">Paste or write your draft</label>
         <textarea id="draft" maxlength="240000" spellcheck="true" aria-describedby="privacy-note" placeholder="Paste a cover letter, personal statement, email or project description…"></textarea>
         <div class="editor-foot">
-          <span id="word-count">0 words</span>
+          <span id="word-count" aria-live="polite">0 words</span>
           <div class="editor-actions">
             <button class="text-button" id="clear" type="button">Clear</button>
             <button class="primary-button" id="review" type="button"><span class="button-label">Review draft</span><span aria-hidden="true">→</span></button>
           </div>
         </div>
-        <p class="privacy-note" id="privacy-note"><span class="privacy-dot"></span> Your text is sent only to this local Plainvoice process. It is not saved.</p>
+        <p class="privacy-note" id="privacy-note"><span class="privacy-dot"></span> Your text is sent to this Plainvoice server for review. The app does not save drafts; hosting providers may process connection data.</p>
       </div>
 
       <aside class="results-panel" aria-live="polite" aria-atomic="false">
@@ -51,7 +51,7 @@
           <span class="status-pill" id="status-pill">Waiting</span>
         </div>
         <div class="empty-state" id="empty-state">
-          <div class="empty-icon">✳</div>
+          <div class="empty-icon" aria-hidden="true">✳</div>
           <h3>Clarity over polish.</h3>
           <p>Run a review to see specific places worth a second look — and why.</p>
           <div class="mini-rule"></div>
