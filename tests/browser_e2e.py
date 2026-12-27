@@ -157,7 +157,7 @@ class BrowserEditorTests(unittest.TestCase):
         self.assertTrue(self.page.get_by_role("heading", name="Specific beats impressive-sounding.").is_visible())
         self.assertTrue(self.page.get_by_role("button", name="Try the sample").is_visible())
         self.assertEqual(
-            self.page.get_by_role("link", name="GitHub ↗").get_attribute("href"),
+            self.page.get_by_role("link", name="GitHub ↗", exact=True).get_attribute("href"),
             "https://github.com/parthishere-05/plainvoice",
         )
 
