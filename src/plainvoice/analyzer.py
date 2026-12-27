@@ -127,6 +127,45 @@ def _coefficient_of_variation(values: list[float]) -> float:
     return statistics.pstdev(values) / mean if mean else 0.0
 
 
+_MEASUREMENT_UNITS = re.compile(
+    r"\\b(?:ms|msec|milliseconds?|sec|secs|seconds?|mins?|minutes?|hours?|"
+    r"days?|weeks?|months?|years?|mb|gb|kb|tb|fps|hz|khz|mhz|ghz|"
+    r"requests?|users?|projects?|tests?|samples?|recordings?|meetings?|"
+    r"components?|datasets?|percent|%)\\b",
+    flags=re.IGNORECASE,
+)
+_MEASUREMENT_CONTEXT = re.compile(
+    r"\\b(?:latency|response time|processing time|runtime|duration|throughput|"
+    r"accuracy|precision|recall|error rate|success rate|reduced|increased|"
+    r"improved|decreased|dropped|rose|fell|grew|took|completed|processed|"
+    r"handled|from|to|before|after|within|under|over)\\b",
+    flags=re.IGNORECASE,
+)
+
+
+def _is_verifiable_number(paragraph: str, match: re.Match[str]) -> bool:
+    """Ignore bare calendar years; prompt on quantities that appear measurable."""
+    value = match.group(0)
+    if re.fullmatch(r"(?:19|20)\\d{2}", value):
+        return False
+
+    start, end = match.span()
+    context = paragraph[max(0, start - 48):min(len(paragraph), end + 48)]
+    if value.endswith("%") or value.startswith(("₹", "$")):
+        return True
+    if _MEASUREMENT_UNITS.search(context):
+        return True
+    return bool(_MEASUREMENT_CONTEXT.search(context))
+
+
+def _measurement_excerpt(paragraph: str, match: re.Match[str]) -> str:
+    """Show the sentence containing the quantity, rather than the whole paragraph."""
+    for sentence in split_sentences(paragraph):
+        if match.group(0) in sentence:
+            return _excerpt(sentence)
+    return _excerpt(paragraph)
+
+
 def review_text(text: str) -> dict[str, object]:
     """Return editorial prompts, not an authorship or detector score."""
     paragraphs = extract_paragraphs(text)
@@ -174,11 +213,21 @@ def review_text(text: str) -> dict[str, object]:
     counts = Counter(item[0] for item in openings)
     for opening, count in counts.items():
         if count >= 3:
-            match = next(item for item in openings if item[0] == opening)
-            issues.append(Issue("repeated_paragraph_opening", "Several paragraphs begin the same way",
-                                "suggestion", match[1], _excerpt(match[2]),
-                                "Repeated openings can make a letter or essay feel mechanically segmented.",
-                                "Read the paragraph openings together. Keep the sequence where it helps; otherwise vary the route into the point or combine paragraphs that make the same move."))
+            matches = [item for item in openings if item[0] == opening]
+            first = matches[0]
+            examples = "; ".join(
+                f"line {line}: {_excerpt(paragraph, 72)}"
+                for _, line, paragraph in matches[:4]
+            )
+            issues.append(Issue(
+                "repeated_paragraph_opening",
+                f"Repeated paragraph opening: “{opening}” ({count} paragraphs)",
+                "suggestion",
+                first[1],
+                _excerpt(examples),
+                "Several paragraphs share the same first two words. This may be deliberate, but checking the openings together can reveal a repetitive rhythm.",
+                "Compare the listed openings. Keep repetition when it creates emphasis or a clear sequence; otherwise vary the sentence structure where it improves flow."
+            ))
 
     lower_prose = prose_text.lower()
     for transition in TRANSITIONS:
@@ -199,11 +248,21 @@ def review_text(text: str) -> dict[str, object]:
                             "Give complex points room and let simple points remain short. Do not vary paragraph length merely for variety."))
 
     for paragraph in paragraphs:
-        if _NUMBER.search(paragraph.text):
-            issues.append(Issue("verify_quantified_claim", "Verify the measurement or number", "review",
-                                paragraph.line, _excerpt(paragraph.text),
-                                "Numbers give a reader something concrete to assess. Keep the method, timeframe, baseline, and your contribution clear.",
-                                "Can you explain how this number was measured, what it compares, and where the evidence came from?"))
+        number_matches = [
+            match for match in _NUMBER.finditer(paragraph.text)
+            if _is_verifiable_number(paragraph.text, match)
+        ]
+        if number_matches:
+            match = number_matches[0]
+            issues.append(Issue(
+                "verify_quantified_claim",
+                f"Verify the quantified claim: {match.group(0)}",
+                "review",
+                paragraph.line,
+                _measurement_excerpt(paragraph.text, match),
+                "This looks like a measurable quantity or performance claim. Keep its context, timeframe, baseline, and your contribution clear.",
+                "Can you explain how this quantity was measured, what it compares, and where the evidence came from?"
+            ))
 
     lengths = [len(_WORD.findall(sentence)) for sentence in sentences]
     if len(lengths) >= 8 and _coefficient_of_variation([float(x) for x in lengths]) < 0.22:
