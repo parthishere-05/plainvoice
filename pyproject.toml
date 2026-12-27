@@ -5,7 +5,7 @@ build-backend = "setuptools.build_meta"
 [project]
 name = "plainvoice"
 version = "0.2.0"
-description = "A transparent, rule-based editorial review tool for clearer, more specific writing."
+description = "An editorial writing reviewer with transparent checks and optional AI-assisted editing."
 readme = "README.md"
 requires-python = ">=3.10"
 license = { file = "LICENSE" }
