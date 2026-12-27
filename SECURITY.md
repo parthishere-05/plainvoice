@@ -6,7 +6,7 @@ The latest code on the `main` branch is the supported version. Older snapshots a
 
 ## Reporting a vulnerability
 
-Please do not publish exploit details, sensitive logs, or draft content in a public issue.
+Please do not publish exploit details, API keys, sensitive logs, or draft content in a public issue.
 
 If GitHub private vulnerability reporting is enabled for this repository, use the **Report a vulnerability** option on the repository's Security tab. Otherwise, contact the repository owner privately through GitHub and include:
 - A concise description and impact.
@@ -16,12 +16,18 @@ If GitHub private vulnerability reporting is enabled for this repository, use th
 
 There is no guaranteed response or remediation SLA. Please allow time for investigation before public disclosure.
 
-## Deployment boundary
+## Public deployment
 
-Plainvoice's built-in web server is a local development/editor process. It binds to `127.0.0.1`, applies local Host/Origin checks, and is not designed to be exposed directly to the internet or a shared network.
+Plainvoice is deployed as a public Render web service. Render terminates HTTPS and forwards requests to the Python application. The application enforces exact Host/Origin checks, request-size limits, a health endpoint, bounded review concurrency and basic in-process request ceilings.
 
-A public service requires a separate production architecture, including authentication, TLS termination, request and concurrency limits, abuse protection, privacy and retention controls, monitoring, and an incident-response process. Do not use the built-in server as a public production server.
+These in-process ceilings are not distributed abuse protection. The public app currently has no user accounts or per-user quotas. Do not treat it as a hardened multi-tenant service for confidential or regulated content.
+
+## AI provider integration
+
+The optional AI editorial agent sends the submitted draft to the Groq API when a visitor explicitly selects **AI review + edit**. The Groq API key is read from the server-side `GROQ_API_KEY` environment variable. It must never be committed to the repository, returned to the browser, written to logs, or pasted into public issues.
+
+The application does not intentionally persist draft text or AI responses. The hosting provider and AI provider may process request data under their respective terms and retention policies. Do not submit confidential, personal, regulated or otherwise sensitive information.
 
 ## Data handling
 
-The current local editor does not intentionally persist draft text or send it to an external AI service. Avoid attaching real personal documents or sensitive draft content to public bug reports.
+Draft content is not written to application access logs. Avoid attaching real personal documents, API keys, provider responses containing personal data, or sensitive draft content to public bug reports.
