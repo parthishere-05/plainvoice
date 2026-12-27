@@ -4,14 +4,17 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#f5f4f0">
-  <meta name="description" content="A focused editorial review workspace for clearer, more specific writing.">
+  <meta name="description" content="Review your writing for vague claims, generic phrases and repetition. Keep the facts and voice yours.">
   <title>Plainvoice — writing, with your voice intact</title>
   <link rel="stylesheet" href="/styles.css">
 </head>
 <body>
   <header class="topbar">
     <a class="brand" href="/" aria-label="Plainvoice home"><span class="brand-mark">p.</span><span>plainvoice</span></a>
-    <div class="top-note"><span class="privacy-dot"></span> Editorial review · No account required</div>
+    <div class="topbar-right">
+      <span class="top-note"><span class="privacy-dot"></span> Free editorial review</span>
+      <a class="github-link" href="https://github.com/parthishere-05/plainvoice" target="_blank" rel="noopener noreferrer">GitHub ↗</a>
+    </div>
   </header>
 
   <main class="shell">
@@ -19,6 +22,16 @@
       <p class="eyebrow">A quieter kind of writing tool</p>
       <h1>Make the writing<br><em>sound like you.</em></h1>
       <p class="lede">Find vague claims, familiar filler and repetitive patterns. Keep the facts, judgement and voice yours.</p>
+      <div class="intro-meta"><span>No account required</span><span aria-hidden="true">·</span><span>Review happens in seconds</span><span aria-hidden="true">·</span><span>No AI-authorship score</span></div>
+    </section>
+
+    <section class="getting-started" aria-labelledby="start-title">
+      <div class="start-copy">
+        <span class="eyebrow">New to Plainvoice?</span>
+        <h2 id="start-title">Start with a sample, or bring your own draft.</h2>
+        <p>Not sure what to paste? Load the example below and run your first review. You can clear it whenever you are ready.</p>
+      </div>
+      <button class="sample-cta" id="load-sample-top" type="button">Try the sample <span aria-hidden="true">→</span></button>
     </section>
 
     <section class="workspace" aria-label="Writing review workspace">
@@ -26,12 +39,12 @@
         <div class="panel-head">
           <div>
             <span class="eyebrow">01 / Your draft</span>
-            <h2>Start with what you have.</h2>
+            <h2>Paste or write your text.</h2>
           </div>
           <button class="text-button" id="load-sample" type="button">Load sample ↗</button>
         </div>
         <label class="sr-only" for="draft">Paste or write your draft</label>
-        <textarea id="draft" maxlength="240000" spellcheck="true" aria-describedby="privacy-note" placeholder="Paste a cover letter, personal statement, email or project description…"></textarea>
+        <textarea id="draft" maxlength="240000" spellcheck="true" aria-describedby="privacy-note editor-help" placeholder="Paste a cover letter, personal statement, email or project description…"></textarea>
         <div class="editor-foot">
           <span id="word-count" aria-live="polite">0 words</span>
           <div class="editor-actions">
@@ -39,7 +52,8 @@
             <button class="primary-button" id="review" type="button"><span class="button-label">Review draft</span><span aria-hidden="true">→</span></button>
           </div>
         </div>
-        <p class="privacy-note" id="privacy-note"><span class="privacy-dot"></span> Your text is sent to this Plainvoice server for review. The app does not save drafts; hosting providers may process connection data.</p>
+        <p class="editor-help" id="editor-help">Tip: use <kbd>Ctrl</kbd> + <kbd>Enter</kbd> (Windows/Linux) or <kbd>⌘</kbd> + <kbd>Enter</kbd> (Mac) to review.</p>
+        <p class="privacy-note" id="privacy-note"><span class="privacy-dot"></span><span>Your text is sent to this Plainvoice server for review. The app does not save drafts. Avoid submitting confidential or sensitive information.</span></p>
       </div>
 
       <aside class="results-panel" aria-live="polite" aria-atomic="false">
@@ -48,14 +62,14 @@
             <span class="eyebrow">02 / Editorial review</span>
             <h2 id="result-title">Your review lives here.</h2>
           </div>
-          <span class="status-pill" id="status-pill">Waiting</span>
+          <span class="status-pill" id="status-pill" role="status">Waiting</span>
         </div>
         <div class="empty-state" id="empty-state">
           <div class="empty-icon" aria-hidden="true">✳</div>
           <h3>Clarity over polish.</h3>
-          <p>Run a review to see specific places worth a second look — and why.</p>
+          <p>Your review will show specific passages to reconsider, explain why they may be weak, and give you a question to help revise them.</p>
           <div class="mini-rule"></div>
-          <p class="small-muted">No AI score. No authorship verdict. No detector promises.</p>
+          <p class="small-muted">Paste text on the left, then select <strong>Review draft</strong>.</p>
         </div>
         <div class="report hidden" id="report">
           <div class="metrics" id="metrics"></div>
@@ -66,10 +80,51 @@
             <ul id="limitations"></ul>
           </div>
           <button class="secondary-button" id="copy-report" type="button">Copy review</button>
+          <p class="copy-help" id="copy-help" role="status" aria-live="polite"></p>
         </div>
       </aside>
     </section>
-    <footer class="footer"><span>Plainvoice · Open-source editorial review</span><span>Made to support the writer, not replace them.</span></footer>
+
+    <section class="how-section" aria-labelledby="how-title">
+      <div class="section-heading">
+        <span class="eyebrow">A simple workflow</span>
+        <h2 id="how-title">How to use Plainvoice</h2>
+        <p>It reviews your draft; you decide what to change.</p>
+      </div>
+      <div class="steps-grid">
+        <article class="step-card"><span class="step-number">01</span><h3>Bring your draft</h3><p>Paste a cover letter, SOP, email, project description or other professional writing.</p></article>
+        <article class="step-card"><span class="step-number">02</span><h3>Review the findings</h3><p>Check the highlighted wording, its location, the explanation and the revision question.</p></article>
+        <article class="step-card"><span class="step-number">03</span><h3>Edit in your own words</h3><p>Use your real examples and evidence. Copy the review if you want to keep the feedback.</p></article>
+      </div>
+    </section>
+
+    <section class="example-section" aria-labelledby="example-title">
+      <div class="section-heading">
+        <span class="eyebrow">What does a finding mean?</span>
+        <h2 id="example-title">Specific beats impressive-sounding.</h2>
+        <p>Plainvoice does not rewrite your draft. This example shows the kind of thinking its review questions encourage.</p>
+      </div>
+      <div class="example-grid">
+        <article class="example-card">
+          <span class="example-label">A vague claim</span>
+          <blockquote>“I am passionate about technology and have excellent problem-solving skills.”</blockquote>
+          <p class="example-note">The reader cannot see what you built, solved or learned.</p>
+        </article>
+        <div class="example-arrow" aria-hidden="true">→</div>
+        <article class="example-card example-better">
+          <span class="example-label">A more specific direction</span>
+          <blockquote>“I built a sensor-based alert system that notified my phone when its laser beam was interrupted.”</blockquote>
+          <p class="example-note">A concrete project gives the reader something they can understand and assess. Only use details that are true for you.</p>
+        </article>
+      </div>
+    </section>
+
+    <section class="scope-note" aria-label="What Plainvoice does and does not do">
+      <div><strong>Plainvoice helps with</strong><p>Generic wording, vague claims, repeated transitions, uniform paragraph patterns and numbers worth verifying.</p></div>
+      <div><strong>Plainvoice does not</strong><p>Detect AI authorship, guarantee detector outcomes, verify facts or automatically rewrite your document.</p></div>
+    </section>
+
+    <footer class="footer"><span>Plainvoice · Open-source editorial review</span><span><a href="https://github.com/parthishere-05/plainvoice" target="_blank" rel="noopener noreferrer">View source on GitHub ↗</a> · Made to support the writer, not replace them.</span></footer>
   </main>
   <script src="/app.js" defer></script>
 </body>
