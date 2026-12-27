@@ -96,6 +96,52 @@ class WebServerTests(unittest.TestCase):
         finally:
             connection.close()
 
+    def test_duplicate_host_headers_are_rejected(self):
+        from http.client import HTTPConnection
+
+        connection = HTTPConnection("127.0.0.1", self.server.server_port, timeout=2)
+        try:
+            connection.putrequest("GET", "/")
+            connection.putheader("Host", f"127.0.0.1:{self.server.server_port}")
+            connection.putheader("Host", f"attacker.example:{self.server.server_port}")
+            connection.endheaders()
+            response = connection.getresponse()
+            self.assertEqual(response.status, 403)
+            response.read()
+        finally:
+            connection.close()
+
+    def test_duplicate_origin_headers_are_rejected(self):
+        from http.client import HTTPConnection
+
+        connection = HTTPConnection("127.0.0.1", self.server.server_port, timeout=2)
+        try:
+            connection.putrequest("POST", "/api/review")
+            connection.putheader("Content-Type", "application/json")
+            connection.putheader("Origin", self.base)
+            connection.putheader("Origin", "http://attacker.example")
+            body = b'{"text":"hello"}'
+            connection.putheader("Content-Length", str(len(body)))
+            connection.endheaders(body)
+            response = connection.getresponse()
+            self.assertEqual(response.status, 403)
+            response.read()
+        finally:
+            connection.close()
+
+    def test_extra_json_fields_are_rejected(self):
+        self.assert_http_error(lambda: self.post({"text": "hello", "extra": "ignored"}), 400)
+
+    def test_deeply_nested_json_is_rejected(self):
+        body = b'{"text":"hello","extra":' + b"[" * 1100 + b"0" + b"]" * 1100 + b"}"
+        self.assert_http_error(lambda: self.post(body), 400)
+
+    def test_text_character_limit_is_enforced(self):
+        self.assert_http_error(lambda: self.post({"text": "x" * 240_001}), 413)
+
+    def test_text_line_limit_is_enforced(self):
+        self.assert_http_error(lambda: self.post({"text": "x\\n" * 10_000}), 413)
+
     def test_empty_text_is_rejected(self):
         self.assert_http_error(lambda: self.post({"text": "  "}), 400)
 
