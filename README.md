@@ -23,7 +23,7 @@ plainvoice-web
 
 Open **http://127.0.0.1:8000** in your browser. The server binds exclusively to the IPv4 loopback address (127.0.0.1); it does not provide a LAN or public-network bind option. Use `--port 8001` to choose another local port. Paste a draft and select **Review draft**. The interface shows word, paragraph and sentence counts, rule-based findings, excerpts, and revision questions. You can copy the report or load the sample draft.
 
-The browser interface sends text to the local Python process on your machine. The current version does not save drafts or call an external AI API. Do not expose the server to a public network without adding authentication, TLS, request controls, and a suitable deployment/privacy policy.
+The browser interface sends text to the local Python process on your machine. The current version does not save drafts or call an external AI API. The server rejects requests above 1 MB, drafts above 240,000 characters, and drafts above 10,000 lines; it also applies a 10-second socket timeout. Do not expose the server to a public network without adding authentication, TLS, request controls, and a suitable deployment/privacy policy. See [SECURITY.md](SECURITY.md) before reporting a vulnerability or considering deployment.
 
 ## CLI
 
