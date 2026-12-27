@@ -128,17 +128,17 @@ def _coefficient_of_variation(values: list[float]) -> float:
 
 
 _MEASUREMENT_UNITS = re.compile(
-    r"\\b(?:ms|msec|milliseconds?|sec|secs|seconds?|mins?|minutes?|hours?|"
+    r"\b(?:ms|msec|milliseconds?|sec|secs|seconds?|mins?|minutes?|hours?|"
     r"days?|weeks?|months?|years?|mb|gb|kb|tb|fps|hz|khz|mhz|ghz|"
     r"requests?|users?|projects?|tests?|samples?|recordings?|meetings?|"
-    r"components?|datasets?|percent|%)\\b",
+    r"components?|datasets?|percent|%)\b",
     flags=re.IGNORECASE,
 )
 _MEASUREMENT_CONTEXT = re.compile(
-    r"\\b(?:latency|response time|processing time|runtime|duration|throughput|"
+    r"\b(?:latency|response time|processing time|runtime|duration|throughput|"
     r"accuracy|precision|recall|error rate|success rate|reduced|increased|"
     r"improved|decreased|dropped|rose|fell|grew|took|completed|processed|"
-    r"handled|from|to|before|after|within|under|over)\\b",
+    r"handled|from|to|before|after|within|under|over)\b",
     flags=re.IGNORECASE,
 )
 
@@ -146,7 +146,7 @@ _MEASUREMENT_CONTEXT = re.compile(
 def _is_verifiable_number(paragraph: str, match: re.Match[str]) -> bool:
     """Ignore bare calendar years; prompt on quantities that appear measurable."""
     value = match.group(0)
-    if re.fullmatch(r"(?:19|20)\\d{2}", value):
+    if re.fullmatch(r"(?:19|20)\d{2}", value):
         return False
 
     start, end = match.span()
