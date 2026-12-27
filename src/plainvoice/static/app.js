@@ -17,6 +17,21 @@ function updateCount() {
   wordCount.textContent = `${count.toLocaleString()} ${count === 1 ? "word" : "words"}`;
 }
 
+function invalidateReport() {
+  latestReport = null;
+  report.classList.add("hidden");
+  emptyState.classList.remove("hidden");
+  const hasDraft = Boolean(draft.value.trim());
+  emptyState.querySelector("h3").textContent = hasDraft ? "Draft changed." : "Clarity over polish.";
+  emptyState.querySelector("p").textContent = hasDraft
+    ? "Run a new review to assess the current version of your draft."
+    : "Run a review to see specific places worth a second look — and why.";
+  document.querySelector("#result-title").textContent = hasDraft
+    ? "Review your latest draft."
+    : "Your review lives here.";
+  statusPill.textContent = hasDraft ? "Not reviewed" : "Waiting";
+}
+
 function element(tag, className, text) {
   const node = document.createElement(tag);
   if (className) node.className = className;
@@ -65,6 +80,7 @@ async function reviewDraft() {
     statusPill.textContent = "Add text first";
     return;
   }
+  const draftSnapshot = draft.value;
   reviewButton.disabled = true;
   buttonLabel.textContent = "Reviewing…";
   statusPill.textContent = "Working";
@@ -72,24 +88,35 @@ async function reviewDraft() {
     const response = await fetch("/api/review", {
       method: "POST",
       headers: {"Content-Type": "application/json"},
-      body: JSON.stringify({text: draft.value})
+      body: JSON.stringify({text: draftSnapshot})
     });
     const data = await response.json();
     if (!response.ok) throw new Error(data.error || "Review failed.");
+    if (draft.value !== draftSnapshot) {
+      statusPill.textContent = "Draft changed";
+      return;
+    }
     renderReport(data);
   } catch (error) {
-    statusPill.textContent = "Could not review";
-    document.querySelector("#result-title").textContent = "Review unavailable.";
-    emptyState.classList.remove("hidden");
-    emptyState.querySelector("h3").textContent = "Something went wrong.";
-    emptyState.querySelector("p").textContent = error.message;
+    if (draft.value === draftSnapshot) {
+      latestReport = null;
+      report.classList.add("hidden");
+      statusPill.textContent = "Could not review";
+      document.querySelector("#result-title").textContent = "Review unavailable.";
+      emptyState.classList.remove("hidden");
+      emptyState.querySelector("h3").textContent = "Something went wrong.";
+      emptyState.querySelector("p").textContent = error.message;
+    }
   } finally {
     reviewButton.disabled = false;
     buttonLabel.textContent = "Review draft";
   }
 }
 
-draft.addEventListener("input", updateCount);
+draft.addEventListener("input", () => {
+  updateCount();
+  invalidateReport();
+});
 reviewButton.addEventListener("click", reviewDraft);
 document.querySelector("#clear").addEventListener("click", () => {
   draft.value = "";
@@ -106,6 +133,7 @@ document.querySelector("#clear").addEventListener("click", () => {
 document.querySelector("#load-sample").addEventListener("click", () => {
   draft.value = "I am passionate about innovation and making a meaningful impact. In today's fast-paced world, technology plays a crucial role in solving problems. I am a hardworking and detail-oriented team player.\n\nFurthermore, I am excited about the opportunity to leverage my skills. I built a small sensor system that sent an alert to my phone when a beam was interrupted.\n\nAdditionally, I completed 3 projects and improved response time by 25%.";
   updateCount();
+  invalidateReport();
   draft.focus();
 });
 document.querySelector("#copy-report").addEventListener("click", async () => {
