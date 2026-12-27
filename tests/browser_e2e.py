@@ -44,7 +44,7 @@ class BrowserEditorTests(unittest.TestCase):
         self.assertGreater(
             int(self.page.locator("#word-count").inner_text().split()[0]), 0
         )
-        self.page.get_by_role("button", name="Review draft").click()
+        self.page.get_by_role("button", name="Rule-based review").click()
         self.page.get_by_text("Reviewed", exact=True).wait_for()
         self.page.locator("#report").wait_for(state="visible")
 
@@ -92,7 +92,7 @@ class BrowserEditorTests(unittest.TestCase):
                 };
             }"""
         )
-        self.page.get_by_role("button", name="Review draft").click()
+        self.page.get_by_role("button", name="Rule-based review").click()
         self.page.get_by_label("Paste or write your draft").fill(
             "This is the replacement draft."
         )
@@ -105,10 +105,10 @@ class BrowserEditorTests(unittest.TestCase):
         self.page.get_by_label("Paste or write your draft").fill(
             "A draft that will fail to submit."
         )
-        self.page.get_by_role("button", name="Review draft").click()
+        self.page.get_by_role("button", name="Rule-based review").click()
         self.page.get_by_text("Could not review", exact=True).wait_for()
         self.assertTrue(self.page.get_by_text("Something went wrong.", exact=True).is_visible())
-        self.assertTrue(self.page.get_by_role("button", name="Review draft").is_enabled())
+        self.assertTrue(self.page.get_by_role("button", name="Rule-based review").is_enabled())
 
     def test_editor_has_programmatic_label_and_keyboard_submission(self):
         editor = self.page.get_by_label("Paste or write your draft")
