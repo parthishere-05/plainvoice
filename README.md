@@ -1,5 +1,8 @@
 # Plainvoice
 
+[![CI](https://github.com/parthishere-05/plainvoice/actions/workflows/tests.yml/badge.svg?branch=main)](https://github.com/parthishere-05/plainvoice/actions/workflows/tests.yml)
+[![Live demo](https://img.shields.io/badge/demo-live-315d4b)](https://plainvoice-editor.onrender.com)
+
 **Write clearly. Keep your voice.**
 
 Plainvoice is a free editorial review tool for finding vague claims, generic phrases, familiar filler and repetitive writing patterns. It helps you see *where to look and what to ask* while keeping the facts, judgement and voice yours.
