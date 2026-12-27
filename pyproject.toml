@@ -5,12 +5,12 @@ build-backend = "setuptools.build_meta"
 [project]
 name = "plainvoice"
 version = "0.2.0"
-description = "A local, transparent writing-quality reviewer that preserves the writer's meaning and voice."
+description = "A transparent, rule-based editorial review tool for clearer, more specific writing."
 readme = "README.md"
 requires-python = ">=3.10"
 license = { file = "LICENSE" }
 authors = [{ name = "Parth Bhagat" }]
-keywords = ["writing", "editing", "cover-letter", "authenticity", "plain-language", "editorial-review"]
+keywords = ["writing", "editing", "cover-letter", "personal-statement", "plain-language", "editorial-review"]
 classifiers = [
   "Development Status :: 3 - Alpha",
   "Environment :: Console",
@@ -23,6 +23,11 @@ classifiers = [
   "Topic :: Text Processing :: Linguistic",
 ]
 dependencies = []
+
+[project.urls]
+Homepage = "https://plainvoice-editor.onrender.com"
+Repository = "https://github.com/parthishere-05/plainvoice"
+Issues = "https://github.com/parthishere-05/plainvoice/issues"
 
 [project.scripts]
 plainvoice = "plainvoice.cli:main"
