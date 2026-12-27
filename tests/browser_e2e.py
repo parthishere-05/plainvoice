@@ -124,5 +124,33 @@ class BrowserEditorTests(unittest.TestCase):
         self.assertTrue(self.page.locator("#report").is_visible())
 
 
+    def test_mobile_layout_has_no_horizontal_overflow_and_usable_controls(self):
+        self.page.set_viewport_size({"width": 390, "height": 844})
+        self.page.reload(wait_until="networkidle")
+        self.assertLessEqual(
+            self.page.evaluate("document.documentElement.scrollWidth"),
+            self.page.evaluate("window.innerWidth"),
+        )
+        self.assertEqual(
+            self.page.locator(".workspace").evaluate(
+                "(node) => getComputedStyle(node).gridTemplateColumns.split(' ').length"
+            ),
+            1,
+        )
+        for selector in ("#load-sample", "#clear", "#review"):
+            height = self.page.locator(selector).evaluate("(node) => node.getBoundingClientRect().height")
+            self.assertGreaterEqual(height, 40, f"{selector} is too small for touch")
+
+    def test_mobile_review_results_remain_readable(self):
+        self.page.set_viewport_size({"width": 375, "height": 812})
+        self.load_and_review_sample()
+        self.assertTrue(self.page.locator("#report").is_visible())
+        self.assertLessEqual(
+            self.page.evaluate("document.documentElement.scrollWidth"),
+            self.page.evaluate("window.innerWidth"),
+        )
+        self.assertTrue(self.page.get_by_role("button", name="Copy review").is_visible())
+
+
 if __name__ == "__main__":
     unittest.main()
