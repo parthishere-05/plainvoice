@@ -76,6 +76,38 @@ Furthermore, code point two.
         codes = {item["code"] for item in report["issues"]}
         self.assertNotIn("repeated_transition", codes)
 
+
+    def test_flags_vague_claims_in_user_supplied_internship_paragraph(self):
+        draft = (
+            "I have confidence in my ability to grow, and I understand that confidence must be supported by work. "
+            "I would value the opportunity to demonstrate it through the responsibility I take, the quality of the "
+            "components I deliver and the progress I make during the internship. I am willing to commit to the "
+            "six-month period, learn the lab's workflow and contribute with curiosity, persistence and accountability. "
+            "I am not asking you to assume that I am already an expert; I am asking for the opportunity to show what "
+            "I can build and how far I can develop when given a real problem, guidance and responsibility."
+        )
+        report = review_text(draft)
+        vague_claims = [
+            issue for issue in report["issues"]
+            if issue["code"] == "vague_application_claim"
+        ]
+        self.assertGreaterEqual(len(vague_claims), 3)
+        self.assertEqual(report["summary"]["words"], 106)
+        self.assertEqual(report["summary"]["paragraphs"], 1)
+        self.assertEqual(report["summary"]["sentences"], 4)
+        self.assertTrue(all(issue["line"] == 1 for issue in vague_claims))
+
+    def test_specific_evidence_is_not_flagged_as_vague_application_claim(self):
+        draft = (
+            "I debugged a sensor timing fault by tracing the interrupt handler, "
+            "then verified the fix with 40 repeat tests."
+        )
+        report = review_text(draft)
+        self.assertNotIn(
+            "vague_application_claim",
+            {issue["code"] for issue in report["issues"]},
+        )
+
     def test_no_ai_probability_is_returned(self):
         report = review_text("A short paragraph with an ordinary sentence.")
         self.assertNotIn("ai_probability", report)
