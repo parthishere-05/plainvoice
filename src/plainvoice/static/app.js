@@ -226,7 +226,6 @@ document.querySelector("#apply-ai-revision").addEventListener("click", () => {
   if (!revised.trim()) return;
   draft.value = revised;
   updateCount();
-refreshAIStatus();
   invalidateReport();
   statusPill.textContent = "Revision applied";
   aiConfigNote.textContent = "The suggested revision is now in the editor. Review it carefully before using it.";
@@ -242,6 +241,8 @@ document.querySelector("#clear").addEventListener("click", () => {
   draft.value = "";
   updateCount();
   latestReport = null;
+  latestAIResult = null;
+  aiOutput.classList.add("hidden");
   report.classList.add("hidden");
   emptyState.classList.remove("hidden");
   emptyState.querySelector("h3").textContent = "Clarity over polish.";
@@ -286,3 +287,4 @@ document.querySelector("#copy-report").addEventListener("click", async () => {
   }
 });
 updateCount();
+refreshAIStatus();
