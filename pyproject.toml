@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "plainvoice"
-version = "0.1.0"
+version = "0.2.0"
 description = "A local, transparent writing-quality reviewer that preserves the writer's meaning and voice."
 readme = "README.md"
 requires-python = ">=3.10"
@@ -26,9 +26,13 @@ dependencies = []
 
 [project.scripts]
 plainvoice = "plainvoice.cli:main"
+plainvoice-web = "plainvoice.web:main"
 
 [tool.setuptools.packages.find]
 where = ["src"]
+
+[tool.setuptools.package-data]
+plainvoice = ["static/*.html", "static/*.css", "static/*.js"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

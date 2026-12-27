@@ -8,30 +8,24 @@ It is intended for cover letters, internship applications, professional emails, 
 
 > Plainvoice is an editorial tool, not an AI detector or an AI-detector bypass. It cannot determine who wrote a document, and it does not promise any result from Turnitin, GPTZero, Pangram, Copyleaks, Originality, or similar services.
 
-## Why this exists
-
-Polished writing can still be vague. A sentence such as "I am passionate about innovation and making a meaningful impact" may be grammatically correct while telling a reader almost nothing. Plainvoice asks the writer to replace unsupported labels with evidence they can explain.
-
-It follows a conservative editorial approach:
-
-- Keep the writer's facts, position, uncertainty, and limitations.
-- Prefer direct verbs and concrete evidence over inflated claims.
-- Remove repeated assurances and stock transitions only when they add no information.
-- Preserve technical terms, measurements, quotations, and proper names.
-- Treat every rule as a prompt for human judgement, not a universal ban.
-- Do not optimise prose for detector outcomes.
-
-## Install
+## Run the web editor
 
 Python 3.10 or newer. No runtime dependencies.
 
 ```bash
+git clone https://github.com/parthishere-05/plainvoice.git
+cd plainvoice
 python -m venv .venv
 source .venv/bin/activate  # Windows: .venv\\Scripts\\activate
 python -m pip install -e .
+plainvoice-web
 ```
 
-## Use
+Open **http://127.0.0.1:8000** in your browser. The server binds exclusively to the IPv4 loopback address (127.0.0.1); it does not provide a LAN or public-network bind option. Use `--port 8001` to choose another local port. Paste a draft and select **Review draft**. The interface shows word, paragraph and sentence counts, rule-based findings, excerpts, and revision questions. You can copy the report or load the sample draft.
+
+The browser interface sends text to the local Python process on your machine. The current version does not save drafts or call an external AI API. Do not expose the server to a public network without adding authentication, TLS, request controls, and a suitable deployment/privacy policy.
+
+## CLI
 
 ```bash
 plainvoice examples/sample-letter.md
@@ -40,6 +34,15 @@ cat draft.txt | plainvoice -
 ```
 
 The command prints findings with source line numbers, excerpts, why a passage deserves attention, and a question the writer can use to revise it. JSON output is intended for editors or other tools that want to render the review differently.
+
+## Editorial approach
+
+- Keep the writer's facts, position, uncertainty, and limitations.
+- Prefer direct verbs and concrete evidence over inflated claims.
+- Remove repeated assurances and stock transitions only when they add no information.
+- Preserve technical terms, measurements, quotations, and proper names.
+- Treat every rule as a prompt for human judgement, not a universal ban.
+- Do not optimise prose for detector outcomes.
 
 ## Example finding
 
@@ -63,11 +66,13 @@ npx skills add https://github.com/parthishere-05/plainvoice --skill plainvoice-e
 
 ## Checks and limitations
 
-The current analyzer is deliberately rule-based and uses only Python's standard library. It is transparent, deterministic, and easy to audit, but it is not a grammar checker or semantic evaluator. It can miss context, flag harmless wording, and cannot assess whether a claim is true. A human must decide whether each suggestion is useful.
+The analyzer is deliberately rule-based and uses only Python's standard library. It is transparent, deterministic, and easy to audit, but it is not a grammar checker or semantic evaluator. It can miss context, flag harmless wording, and cannot assess whether a claim is true. A human must decide whether each suggestion is useful.
 
 ```bash
 python -m unittest discover -s tests -v
 ```
+
+The GitHub Actions workflow runs the suite on Python 3.10–3.12 and builds and installs a wheel to verify that the browser assets are included.
 
 ## Research and editorial references
 

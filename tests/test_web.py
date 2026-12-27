@@ -1,0 +1,175 @@
+import json
+import threading
+import unittest
+from http.server import ThreadingHTTPServer
+from urllib.error import HTTPError
+from urllib.request import Request, urlopen
+
+from plainvoice.web import PlainvoiceHandler
+
+
+class WebServerTests(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.server = ThreadingHTTPServer(("127.0.0.1", 0), PlainvoiceHandler)
+        cls.thread = threading.Thread(target=cls.server.serve_forever, daemon=True)
+        cls.thread.start()
+        cls.base = f"http://127.0.0.1:{cls.server.server_port}"
+
+    @classmethod
+    def tearDownClass(cls):
+        cls.server.shutdown()
+        cls.server.server_close()
+        cls.thread.join(timeout=2)
+
+    def post(self, body, *, content_type="application/json", extra_headers=None):
+        if not isinstance(body, bytes):
+            body = json.dumps(body).encode("utf-8")
+        headers = {"Content-Type": content_type}
+        headers.update(extra_headers or {})
+        request = Request(self.base + "/api/review", data=body, headers=headers)
+        return urlopen(request)
+
+    def assert_http_error(self, request_or_call, expected_status):
+        with self.assertRaises(HTTPError) as context:
+            if callable(request_or_call):
+                request_or_call()
+            else:
+                urlopen(request_or_call)
+        self.assertEqual(context.exception.code, expected_status)
+        context.exception.close()
+
+    def test_homepage_is_served_with_security_headers(self):
+        with urlopen(self.base + "/") as response:
+            body = response.read().decode("utf-8")
+            self.assertEqual(response.status, 200)
+            self.assertIn("Make the writing", body)
+            self.assertEqual(response.headers.get("X-Content-Type-Options"), "nosniff")
+            self.assertEqual(response.headers.get("X-Frame-Options"), "DENY")
+            self.assertIn("object-src 'none'", response.headers.get("Content-Security-Policy", ""))
+            self.assertEqual(response.headers.get("Cross-Origin-Resource-Policy"), "same-origin")
+            self.assertEqual(response.headers.get("Cache-Control"), "no-store")
+            self.assertNotIn("Python", response.headers.get("Server", ""))
+
+    def test_static_assets_are_served(self):
+        for path, marker in (("/styles.css", ":root"), ("/app.js", "reviewDraft")):
+            with self.subTest(path=path), urlopen(self.base + path) as response:
+                self.assertEqual(response.status, 200)
+                self.assertIn(marker, response.read().decode("utf-8"))
+
+    def test_review_endpoint_returns_editorial_report(self):
+        with self.post(
+            {"text": "I am passionate about building tools."},
+            extra_headers={"Origin": self.base},
+        ) as response:
+            report = json.loads(response.read())
+        self.assertEqual(report["summary"]["words"], 6)
+        self.assertGreater(report["summary"]["findings"], 0)
+        self.assertIn("issues", report)
+
+    def test_content_length_is_required(self):
+        from http.client import HTTPConnection
+
+        connection = HTTPConnection("127.0.0.1", self.server.server_port, timeout=2)
+        try:
+            connection.putrequest("POST", "/api/review")
+            connection.putheader("Content-Type", "application/json")
+            connection.endheaders()
+            response = connection.getresponse()
+            self.assertEqual(response.status, 411)
+            response.read()
+        finally:
+            connection.close()
+
+    def test_extremely_long_content_length_is_rejected_without_integer_overflow(self):
+        from http.client import HTTPConnection
+
+        connection = HTTPConnection("127.0.0.1", self.server.server_port, timeout=2)
+        try:
+            connection.putrequest("POST", "/api/review")
+            connection.putheader("Content-Type", "application/json")
+            connection.putheader("Content-Length", "9" * 5000)
+            connection.endheaders()
+            response = connection.getresponse()
+            self.assertEqual(response.status, 413)
+            response.read()
+        finally:
+            connection.close()
+
+    def test_empty_text_is_rejected(self):
+        self.assert_http_error(lambda: self.post({"text": "  "}), 400)
+
+    def test_empty_request_body_is_rejected(self):
+        self.assert_http_error(lambda: self.post(b""), 400)
+
+    def test_invalid_json_is_rejected(self):
+        self.assert_http_error(lambda: self.post(b"{"), 400)
+
+    def test_missing_text_field_is_rejected(self):
+        self.assert_http_error(lambda: self.post({"draft": "some text"}), 400)
+
+    def test_non_json_content_type_is_rejected(self):
+        self.assert_http_error(
+            lambda: self.post(b'{"text":"hello"}', content_type="text/plain"),
+            415,
+        )
+
+    def test_cross_site_origin_is_rejected(self):
+        self.assert_http_error(
+            lambda: self.post(
+                {"text": "hello"},
+                extra_headers={"Origin": "http://attacker.example"},
+            ),
+            403,
+        )
+
+    def test_untrusted_host_is_rejected(self):
+        self.assert_http_error(
+            lambda: self.post(
+                {"text": "hello"},
+                extra_headers={"Host": f"attacker.example:{self.server.server_port}"},
+            ),
+            403,
+        )
+
+    def test_transfer_encoding_is_rejected(self):
+        from http.client import HTTPConnection
+
+        connection = HTTPConnection("127.0.0.1", self.server.server_port, timeout=2)
+        try:
+            connection.putrequest("POST", "/api/review")
+            connection.putheader("Content-Type", "application/json")
+            connection.putheader("Transfer-Encoding", "chunked")
+            connection.endheaders()
+            response = connection.getresponse()
+            self.assertEqual(response.status, 400)
+            response.read()
+        finally:
+            connection.close()
+
+    def test_oversized_payload_is_rejected_before_body_is_read(self):
+        from http.client import HTTPConnection
+
+        connection = HTTPConnection("127.0.0.1", self.server.server_port, timeout=2)
+        try:
+            connection.putrequest("POST", "/api/review")
+            connection.putheader("Content-Type", "application/json")
+            connection.putheader("Content-Length", "1000001")
+            connection.endheaders()
+            response = connection.getresponse()
+            self.assertEqual(response.status, 413)
+            response.read()
+        finally:
+            connection.close()
+
+    def test_lone_unicode_surrogate_is_rejected(self):
+        # JSON's \u escape can represent a lone UTF-16 surrogate even though
+        # that value cannot be encoded as valid UTF-8 in the response.
+        self.assert_http_error(lambda: self.post(b'{"text":"\\ud800"}'), 400)
+
+    def test_unknown_route_is_not_found(self):
+        self.assert_http_error(Request(self.base + "/missing"), 404)
+
+
+if __name__ == "__main__":
+    unittest.main()

@@ -50,7 +50,7 @@ ABSTRACT_SELF_CLAIMS = (
 )
 TRANSITIONS = ("furthermore", "moreover", "additionally", "consequently", "therefore", "ultimately", "overall")
 
-_SENTENCE_BOUNDARY = re.compile(r"(?<=[.!?])\s+(?=[\"'“‘(]*[A-Z0-9])")
+_SENTENCE_BOUNDARY = re.compile(r"(?<=[.!?])\s+(?=[A-Z0-9])")
 _WORD = re.compile(r"[A-Za-z0-9]+(?:['’][A-Za-z0-9]+)?")
 _NUMBER = re.compile(r"(?<!\w)(?:\d+(?:\.\d+)?%?|₹\s?\d[\d,]*(?:\.\d+)?|\$\s?\d[\d,]*(?:\.\d+)?)(?!\w)")
 
@@ -123,15 +123,15 @@ def _coefficient_of_variation(values: list[float]) -> float:
 def review_text(text: str) -> dict[str, object]:
     """Return editorial prompts, not an authorship or detector score."""
     paragraphs = extract_paragraphs(text)
+    prose_text = "\n".join(paragraph.text for paragraph in paragraphs)
     sentences = [sentence for paragraph in paragraphs for sentence in split_sentences(paragraph.text)]
-    word_count = len(_WORD.findall(text))
+    word_count = len(_WORD.findall(prose_text))
     issues: list[Issue] = []
 
     if not paragraphs:
-        return {"summary": {"words": word_count, "paragraphs": 0, "sentences": 0},
+        return {"summary": {"words": 0, "paragraphs": 0, "sentences": 0, "findings": 0},
                 "issues": [], "limitations": _limitations()}
 
-    lower_text = text.lower()
     for phrase, prompt in STOCK_PHRASES:
         found = _line_for_phrase(paragraphs, phrase)
         if found:
@@ -164,8 +164,9 @@ def review_text(text: str) -> dict[str, object]:
                                 "Repeated openings can make a letter or essay feel mechanically segmented.",
                                 "Read the paragraph openings together. Keep the sequence where it helps; otherwise vary the route into the point or combine paragraphs that make the same move."))
 
+    lower_prose = prose_text.lower()
     for transition in TRANSITIONS:
-        if len(re.findall(r"\b" + re.escape(transition) + r"\b", lower_text)) >= 3:
+        if len(re.findall(r"\b" + re.escape(transition) + r"\b", lower_prose)) >= 3:
             found = _line_for_phrase(paragraphs, transition)
             if found:
                 issues.append(Issue("repeated_transition", f"Repeated transition: {transition}",

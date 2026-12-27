@@ -1,0 +1,76 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#f5f4f0">
+  <meta name="description" content="A private, local-first writing review workspace.">
+  <title>Plainvoice — writing, with your voice intact</title>
+  <link rel="stylesheet" href="/styles.css">
+</head>
+<body>
+  <header class="topbar">
+    <a class="brand" href="/" aria-label="Plainvoice home"><span class="brand-mark">p.</span><span>plainvoice</span></a>
+    <div class="top-note"><span class="privacy-dot"></span> Local review · No account required</div>
+  </header>
+
+  <main class="shell">
+    <section class="intro">
+      <p class="eyebrow">A quieter kind of writing tool</p>
+      <h1>Make the writing<br><em>sound like you.</em></h1>
+      <p class="lede">Find vague claims, familiar filler and repetitive patterns. Keep the facts, judgement and voice yours.</p>
+    </section>
+
+    <section class="workspace" aria-label="Writing review workspace">
+      <div class="editor-panel">
+        <div class="panel-head">
+          <div>
+            <span class="eyebrow">01 / Your draft</span>
+            <h2>Start with what you have.</h2>
+          </div>
+          <button class="text-button" id="load-sample" type="button">Load sample ↗</button>
+        </div>
+        <label class="sr-only" for="draft">Paste or write your draft</label>
+        <textarea id="draft" maxlength="240000" spellcheck="true" aria-describedby="privacy-note" placeholder="Paste a cover letter, personal statement, email or project description…"></textarea>
+        <div class="editor-foot">
+          <span id="word-count">0 words</span>
+          <div class="editor-actions">
+            <button class="text-button" id="clear" type="button">Clear</button>
+            <button class="primary-button" id="review" type="button"><span class="button-label">Review draft</span><span aria-hidden="true">→</span></button>
+          </div>
+        </div>
+        <p class="privacy-note" id="privacy-note"><span class="privacy-dot"></span> Your text is sent only to this local Plainvoice process. It is not saved.</p>
+      </div>
+
+      <aside class="results-panel" aria-live="polite" aria-atomic="false">
+        <div class="panel-head results-head">
+          <div>
+            <span class="eyebrow">02 / Editorial review</span>
+            <h2 id="result-title">Your review lives here.</h2>
+          </div>
+          <span class="status-pill" id="status-pill">Waiting</span>
+        </div>
+        <div class="empty-state" id="empty-state">
+          <div class="empty-icon">✳</div>
+          <h3>Clarity over polish.</h3>
+          <p>Run a review to see specific places worth a second look — and why.</p>
+          <div class="mini-rule"></div>
+          <p class="small-muted">No AI score. No authorship verdict. No detector promises.</p>
+        </div>
+        <div class="report hidden" id="report">
+          <div class="metrics" id="metrics"></div>
+          <div class="findings-head"><h3>Things to consider</h3><span id="finding-count"></span></div>
+          <div id="findings"></div>
+          <div class="limitations">
+            <h3>Keep your judgement in the loop.</h3>
+            <ul id="limitations"></ul>
+          </div>
+          <button class="secondary-button" id="copy-report" type="button">Copy review</button>
+        </div>
+      </aside>
+    </section>
+    <footer class="footer"><span>Plainvoice · Open-source editorial review</span><span>Made to support the writer, not replace them.</span></footer>
+  </main>
+  <script src="/app.js" defer></script>
+</body>
+</html>
