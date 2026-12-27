@@ -206,7 +206,7 @@ class PlainvoiceHandler(BaseHTTPRequestHandler):
             if len(draft) > _MAX_TEXT_CHARS:
                 self._json(413, {"error": "Submit no more than 240,000 characters."})
                 return
-            if draft.count("\\n") + 1 > _MAX_LINES:
+            if draft.count("\n") + 1 > _MAX_LINES:
                 self._json(413, {"error": "Submit no more than 10,000 lines."})
                 return
             self._json(200, review_text(draft))
