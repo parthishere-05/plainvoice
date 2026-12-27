@@ -4,6 +4,9 @@ on:
   push:
   pull_request:
 
+permissions:
+  contents: read
+
 jobs:
   test:
     runs-on: ubuntu-latest
@@ -19,3 +22,8 @@ jobs:
         env:
           PYTHONPATH: src
         run: python -m unittest discover -s tests -v
+      - name: Build and smoke-test wheel
+        run: |
+          python -m pip wheel --no-deps --wheel-dir dist .
+          python -m pip install --no-deps --target /tmp/plainvoice-install dist/*.whl
+          PYTHONPATH=/tmp/plainvoice-install python -c "from importlib.resources import files; import plainvoice; assert files('plainvoice').joinpath('static/index.html').is_file(); assert files('plainvoice').joinpath('static/app.js').is_file(); assert files('plainvoice').joinpath('static/styles.css').is_file()"
