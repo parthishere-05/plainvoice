@@ -187,7 +187,6 @@ class PlainvoiceHandler(BaseHTTPRequestHandler):
             self._json(404, {"error": "Not found"})
             return
         if _rate_limit_exceeded():
-            self.send_header if False else None
             self._json(429, {"error": "The review service is busy. Wait a minute and try again."})
             return
         if self.headers.get("Transfer-Encoding") is not None:
