@@ -128,7 +128,7 @@ def review_text(text: str) -> dict[str, object]:
     issues: list[Issue] = []
 
     if not paragraphs:
-        return {"summary": {"words": word_count, "paragraphs": 0, "sentences": 0},
+        return {"summary": {"words": word_count, "paragraphs": 0, "sentences": 0, "findings": 0},
                 "issues": [], "limitations": _limitations()}
 
     lower_text = text.lower()
