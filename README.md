@@ -9,7 +9,7 @@ Plainvoice is a free editorial review tool for finding vague claims, generic phr
 
 ## Try it online
 
-**[Open Plainvoice](https://plainvoice-editor.onrender.com)** — no account, installation or API key required.
+**[Open Plainvoice](https://plainvoice-editor.onrender.com)** — no account, installation or AI API key required for standard review.
 
 1. Open the website and paste your draft into the editor. You can also select **Load sample** to try an example.
 2. Select **Review draft** (or press Ctrl/⌘ + Enter).
