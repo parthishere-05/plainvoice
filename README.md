@@ -1,10 +1,38 @@
 # Plainvoice
 
-**A small, transparent writing reviewer for prose that should sound like its writer.**
+**Write clearly. Keep your voice.**
 
-Plainvoice checks a draft for vague claims, familiar filler, repeated openings, repetitive transitions, unusually uniform paragraph shapes, and numbers that deserve verification. It reports *where to look and what to ask*; it does not rewrite the author's experience or assign an AI-authorship score.
+Plainvoice is a free editorial review tool for finding vague claims, generic phrases, familiar filler and repetitive writing patterns. It helps you see *where to look and what to ask* while keeping the facts, judgement and voice yours.
 
-It is intended for cover letters, internship applications, professional emails, personal statements, project descriptions, and other prose where accuracy and individual voice matter.
+## Try it online
+
+**[Open Plainvoice](https://plainvoice-editor.onrender.com)** — no account, installation or API key required.
+
+1. Open the website and paste your draft into the editor. You can also select **Load sample** to try an example.
+2. Select **Review draft** (or press Ctrl/⌘ + Enter).
+3. Read each finding: its location, excerpt, explanation and revision question.
+4. Edit your original document in your own words, using real examples and evidence.
+5. Select **Copy review** if you want to keep the feedback.
+
+### What can you review?
+
+- Cover letters and internship applications
+- Personal statements and statements of purpose
+- Professional emails
+- Project descriptions and portfolios
+- Other professional or academic prose
+
+### Example
+
+Instead of relying on a broad claim such as “I have excellent problem-solving skills”, give the reader something specific to assess: what you built, what problem you faced and what changed. For example: “I built a sensor-based alert system that notified my phone when its laser beam was interrupted.” Use only details that are true for your experience.
+
+### What Plainvoice does — and does not do
+
+**It does:** flag generic wording, vague claims, repeated openings and transitions, uniform paragraph patterns, and numbers worth verifying. It explains the concern and offers a question to guide your own revision.
+
+**It does not:** automatically rewrite your draft, verify factual claims, detect AI authorship, or guarantee any AI-detector outcome. A finding is a prompt for human judgement, not proof that a sentence is wrong or AI-generated.
+
+**Privacy:** The public website sends your draft to the hosted Plainvoice server over HTTPS for processing. The application does not save draft content or log request content. Hosting providers and network infrastructure may process connection metadata. Do not submit confidential or sensitive information.
 
 > Plainvoice is an editorial tool, not an AI detector or an AI-detector bypass. It cannot determine who wrote a document, and it does not promise any result from Turnitin, GPTZero, Pangram, Copyleaks, Originality, or similar services.
 
