@@ -179,6 +179,11 @@ class PlainvoiceHandler(BaseHTTPRequestHandler):
                 self._json(400, {"error": "A text field is required."})
                 return
             draft = payload["text"]
+            try:
+                draft.encode("utf-8")
+            except UnicodeEncodeError:
+                self._json(400, {"error": "Text contains invalid Unicode."})
+                return
             if not draft.strip():
                 self._json(400, {"error": "Paste some text before reviewing."})
                 return
