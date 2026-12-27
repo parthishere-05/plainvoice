@@ -24,12 +24,12 @@ class WebServerTests(unittest.TestCase):
         cls.server.server_close()
         cls.thread.join(timeout=2)
 
-    def post(self, body, *, content_type="application/json", extra_headers=None):
+    def post(self, body, *, content_type="application/json", extra_headers=None, path="/api/review"):
         if not isinstance(body, bytes):
             body = json.dumps(body).encode("utf-8")
         headers = {"Content-Type": content_type}
         headers.update(extra_headers or {})
-        request = Request(self.base + "/api/review", data=body, headers=headers)
+        request = Request(self.base + path, data=body, headers=headers)
         return urlopen(request)
 
     def assert_http_error(self, request_or_call, expected_status):
@@ -217,6 +217,43 @@ class WebServerTests(unittest.TestCase):
 
     def test_unknown_route_is_not_found(self):
         self.assert_http_error(Request(self.base + "/missing"), 404)
+
+    def test_ai_status_reports_unconfigured_without_exposing_secrets(self):
+        with patch.dict(os.environ, {"GROQ_API_KEY": ""}):
+            with urlopen(self.base + "/api/ai-status") as response:
+                self.assertEqual(json.loads(response.read()), {"configured": False})
+
+    def test_ai_review_requires_server_side_api_key(self):
+        with patch.dict(os.environ, {"GROQ_API_KEY": ""}):
+            self.assert_http_error(
+                lambda: self.post(
+                    {"text": "A short draft."},
+                    path="/api/ai-review",
+                ),
+                503,
+            )
+
+    def test_ai_review_returns_structured_editorial_result(self):
+        expected = {
+            "overall_assessment": "Add evidence to the broad claim.",
+            "priority_actions": ["Show one concrete example."],
+            "findings": [],
+            "revised_draft": "A revised draft with specific evidence.",
+            "revision_notes": ["Added specificity."],
+            "facts_to_verify": ["Check that the example is accurate."],
+        }
+        with patch("plainvoice.web.is_configured", return_value=True):
+            with patch("plainvoice.web.review_and_edit", return_value=expected):
+                with self.post({"text": "A short draft."}, path="/api/ai-review") as response:
+                    self.assertEqual(response.status, 200)
+                    self.assertEqual(json.loads(response.read()), expected)
+
+    def test_ai_review_rejects_drafts_over_ai_limit(self):
+        with patch("plainvoice.web.is_configured", return_value=True):
+            self.assert_http_error(
+                lambda: self.post({"text": "x" * 30_001}, path="/api/ai-review"),
+                413,
+            )
 
     def test_health_check_is_available_for_render_probes(self):
         with urlopen(self.base + "/healthz") as response:

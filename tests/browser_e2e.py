@@ -44,7 +44,7 @@ class BrowserEditorTests(unittest.TestCase):
         self.assertGreater(
             int(self.page.locator("#word-count").inner_text().split()[0]), 0
         )
-        self.page.get_by_role("button", name="Review draft").click()
+        self.page.get_by_role("button", name="Rule-based review").click()
         self.page.get_by_text("Reviewed", exact=True).wait_for()
         self.page.locator("#report").wait_for(state="visible")
 
@@ -92,7 +92,7 @@ class BrowserEditorTests(unittest.TestCase):
                 };
             }"""
         )
-        self.page.get_by_role("button", name="Review draft").click()
+        self.page.get_by_role("button", name="Rule-based review").click()
         self.page.get_by_label("Paste or write your draft").fill(
             "This is the replacement draft."
         )
@@ -105,10 +105,10 @@ class BrowserEditorTests(unittest.TestCase):
         self.page.get_by_label("Paste or write your draft").fill(
             "A draft that will fail to submit."
         )
-        self.page.get_by_role("button", name="Review draft").click()
+        self.page.get_by_role("button", name="Rule-based review").click()
         self.page.get_by_text("Could not review", exact=True).wait_for()
         self.assertTrue(self.page.get_by_text("Something went wrong.", exact=True).is_visible())
-        self.assertTrue(self.page.get_by_role("button", name="Review draft").is_enabled())
+        self.assertTrue(self.page.get_by_role("button", name="Rule-based review").is_enabled())
 
     def test_editor_has_programmatic_label_and_keyboard_submission(self):
         editor = self.page.get_by_label("Paste or write your draft")
@@ -173,6 +173,44 @@ class BrowserEditorTests(unittest.TestCase):
         self.page.get_by_text("Reviewed", exact=True).wait_for()
         self.assertTrue(self.page.locator("#report").is_visible())
 
+
+    def test_ai_editor_is_disabled_when_server_has_no_provider_key(self):
+        self.assertTrue(self.page.get_by_role("button", name="AI review + edit").is_disabled())
+        self.assertIn("not configured", self.page.locator("#ai-config-note").inner_text())
+
+    def test_ai_editor_renders_actionable_result_and_applies_only_on_click(self):
+        ai_result = {
+            "overall_assessment": "Your draft has a clear point but needs evidence.",
+            "priority_actions": ["Replace the broad claim with one real example."],
+            "findings": [{
+                "severity": "medium",
+                "excerpt": "I am a strong problem solver.",
+                "issue": "Unsupported self-claim",
+                "why_it_matters": "The reader cannot assess the claim.",
+                "recommended_action": "Describe one problem you solved.",
+                "example_edit": "I traced a timing fault to the interrupt handler.",
+            }],
+            "revised_draft": "I traced a timing fault to the interrupt handler.",
+            "revision_notes": ["Replaced a broad claim with a concrete action."],
+            "facts_to_verify": ["Confirm the example reflects your work."],
+        }
+        self.page.route(
+            "**/api/ai-status",
+            lambda route: route.fulfill(status=200, content_type="application/json", body='{"configured":true}'),
+        )
+        self.page.route(
+            "**/api/ai-review",
+            lambda route: route.fulfill(status=200, content_type="application/json", body=__import__("json").dumps(ai_result)),
+        )
+        self.page.reload(wait_until="networkidle")
+        editor = self.page.get_by_label("Paste or write your draft")
+        editor.fill("I am a strong problem solver.")
+        self.page.get_by_role("button", name="AI review + edit").click()
+        self.page.get_by_text("AI reviewed", exact=True).wait_for()
+        self.assertTrue(self.page.get_by_text("Unsupported self-claim", exact=True).is_visible())
+        self.assertEqual(editor.input_value(), "I am a strong problem solver.")
+        self.page.get_by_role("button", name="Use this version").click()
+        self.assertEqual(editor.input_value(), ai_result["revised_draft"])
 
 if __name__ == "__main__":
     unittest.main()

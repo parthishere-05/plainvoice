@@ -12,7 +12,7 @@
   <header class="topbar">
     <a class="brand" href="/" aria-label="Plainvoice home"><span class="brand-mark">p.</span><span>plainvoice</span></a>
     <div class="topbar-right">
-      <span class="top-note"><span class="privacy-dot"></span> Free editorial review</span>
+      <span class="top-note"><span class="privacy-dot"></span> Editorial review · Optional AI editing</span>
       <a class="github-link" href="https://github.com/parthishere-05/plainvoice" target="_blank" rel="noopener noreferrer">GitHub ↗</a>
     </div>
   </header>
@@ -49,10 +49,12 @@
           <span id="word-count" aria-live="polite">0 words</span>
           <div class="editor-actions">
             <button class="text-button" id="clear" type="button">Clear</button>
-            <button class="primary-button" id="review" type="button"><span class="button-label">Review draft</span><span aria-hidden="true">→</span></button>
+            <button class="primary-button" id="review" type="button"><span class="button-label">Rule-based review</span><span aria-hidden="true">→</span></button>
+            <button class="ai-button" id="ai-review" type="button" disabled>AI review + edit</button>
           </div>
         </div>
-        <p class="editor-help" id="editor-help">Tip: use <kbd>Ctrl</kbd> + <kbd>Enter</kbd> (Windows/Linux) or <kbd>⌘</kbd> + <kbd>Enter</kbd> (Mac) to review.</p>
+        <p class="editor-help" id="editor-help">Use <kbd>Ctrl</kbd> + <kbd>Enter</kbd> (Windows/Linux) or <kbd>⌘</kbd> + <kbd>Enter</kbd> (Mac) for a rule-based review. AI review produces actionable edits.</p>
+        <p class="ai-config-note" id="ai-config-note" role="status">Checking AI editor availability…</p>
         <p class="privacy-note" id="privacy-note"><span class="privacy-dot"></span><span>Your text is sent to this Plainvoice server for review. The app does not save drafts. Avoid submitting confidential or sensitive information.</span></p>
       </div>
 
@@ -82,6 +84,28 @@
           <button class="secondary-button" id="copy-report" type="button">Copy review</button>
           <p class="copy-help" id="copy-help" role="status" aria-live="polite"></p>
         </div>
+        <section class="ai-output hidden" id="ai-output" aria-live="polite" aria-labelledby="ai-output-title">
+          <div class="ai-output-head">
+            <div><span class="eyebrow">03 / AI editorial agent</span><h3 id="ai-output-title">An actionable edit</h3></div>
+            <span class="ai-model-note">AI-assisted · Verify before using</span>
+          </div>
+          <p class="ai-assessment" id="ai-assessment"></p>
+          <div class="ai-priorities hidden" id="ai-priorities"><h4>What to fix first</h4><ul id="ai-priority-list"></ul></div>
+          <div class="ai-findings" id="ai-findings"></div>
+          <div class="ai-revision">
+            <div class="ai-revision-head"><h4>Suggested full revision</h4><span>Editable before applying</span></div>
+            <textarea id="ai-revised-draft" rows="12" aria-label="AI suggested revised draft"></textarea>
+            <div class="ai-revision-actions">
+              <button class="secondary-button" id="copy-ai-revision" type="button">Copy revision</button>
+              <button class="primary-button" id="apply-ai-revision" type="button">Use this version →</button>
+            </div>
+          </div>
+          <div class="ai-notes-grid">
+            <div><h4>What changed</h4><ul id="ai-revision-notes"></ul></div>
+            <div><h4>Check these facts</h4><ul id="ai-facts"></ul></div>
+          </div>
+          <p class="ai-disclaimer">AI suggestions can be wrong. Check every claim, number, technical detail and placeholder. Nothing is applied to your draft until you choose “Use this version”.</p>
+        </section>
       </aside>
     </section>
 
@@ -102,7 +126,7 @@
       <div class="section-heading">
         <span class="eyebrow">What does a finding mean?</span>
         <h2 id="example-title">Specific beats impressive-sounding.</h2>
-        <p>Plainvoice does not rewrite your draft. This example shows the kind of thinking its review questions encourage.</p>
+        <p>Rule-based review gives you questions; the optional AI editor can also produce a complete suggested revision for you to inspect and apply.</p>
       </div>
       <div class="example-grid">
         <article class="example-card">
@@ -121,7 +145,7 @@
 
     <section class="scope-note" aria-label="What Plainvoice does and does not do">
       <div><strong>Plainvoice helps with</strong><p>Generic wording, vague claims, repeated transitions, uniform paragraph patterns and numbers worth verifying.</p></div>
-      <div><strong>Plainvoice does not</strong><p>Detect AI authorship, guarantee detector outcomes, verify facts or automatically rewrite your document.</p></div>
+      <div><strong>Plainvoice does not</strong><p>Detect AI authorship, guarantee detector outcomes or verify facts. AI suggestions are optional and are never applied without your approval.</p></div>
     </section>
 
     <footer class="footer"><span>Plainvoice · Open-source editorial review</span><span><a href="https://github.com/parthishere-05/plainvoice" target="_blank" rel="noopener noreferrer">View source on GitHub ↗</a> · Made to support the writer, not replace them.</span></footer>

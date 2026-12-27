@@ -14,6 +14,7 @@ import time
 from urllib.parse import urlsplit
 
 from .analyzer import review_text
+from .ai_editor import AIEditorError, is_configured, review_and_edit
 
 _STATIC = Path(__file__).with_name("static")
 _MAX_BODY_BYTES = 1_000_000
@@ -22,6 +23,9 @@ _MAX_LINES = 10_000
 _REQUEST_TIMEOUT_SECONDS = 10
 _RATE_LIMIT_WINDOW_SECONDS = 60
 _RATE_LIMIT_MAX_REQUESTS = 120
+_AI_RATE_LIMIT_MAX_REQUESTS = 12
+_AI_REQUEST_TIMES: deque[float] = deque()
+_AI_CONCURRENCY = threading.BoundedSemaphore(2)
 _REVIEW_CONCURRENCY = threading.BoundedSemaphore(8)
 _RATE_LOCK = threading.Lock()
 _REQUEST_TIMES: deque[float] = deque()
@@ -56,6 +60,18 @@ def _rate_limit_exceeded() -> bool:
         if len(_REQUEST_TIMES) >= _RATE_LIMIT_MAX_REQUESTS:
             return True
         _REQUEST_TIMES.append(now)
+        return False
+
+
+def _ai_rate_limit_exceeded() -> bool:
+    """Apply a tighter per-process ceiling to paid AI requests."""
+    now = time.monotonic()
+    with _RATE_LOCK:
+        while _AI_REQUEST_TIMES and now - _AI_REQUEST_TIMES[0] >= _RATE_LIMIT_WINDOW_SECONDS:
+            _AI_REQUEST_TIMES.popleft()
+        if len(_AI_REQUEST_TIMES) >= _AI_RATE_LIMIT_MAX_REQUESTS:
+            return True
+        _AI_REQUEST_TIMES.append(now)
         return False
 
 
@@ -161,6 +177,9 @@ class PlainvoiceHandler(BaseHTTPRequestHandler):
         if not self._request_is_allowed():
             self._send(403, b"Forbidden", "text/plain; charset=utf-8")
             return
+        if self.path == "/api/ai-status":
+            self._json(200, {"configured": is_configured()})
+            return
 
         routes = {
             "/": ("index.html", "text/html; charset=utf-8"),
@@ -183,8 +202,12 @@ class PlainvoiceHandler(BaseHTTPRequestHandler):
         if not self._request_is_allowed():
             self._json(403, {"error": "This request host or origin is not allowed."})
             return
-        if self.path != "/api/review":
+        if self.path not in {"/api/review", "/api/ai-review"}:
             self._json(404, {"error": "Not found"})
+            return
+        is_ai_request = self.path == "/api/ai-review"
+        if is_ai_request and not is_configured():
+            self._json(503, {"error": "AI editing is not configured yet."})
             return
         if _rate_limit_exceeded():
             self._json(429, {"error": "The review service is busy. Wait a minute and try again."})
@@ -253,13 +276,30 @@ class PlainvoiceHandler(BaseHTTPRequestHandler):
             if draft.count("\n") + 1 > _MAX_LINES:
                 self._json(413, {"error": "Submit no more than 10,000 lines."})
                 return
-            if not _REVIEW_CONCURRENCY.acquire(blocking=False):
-                self._json(503, {"error": "The review service is at capacity. Try again shortly."})
-                return
-            try:
-                self._json(200, review_text(draft))
-            finally:
-                _REVIEW_CONCURRENCY.release()
+            if is_ai_request:
+                if len(draft) > 30_000:
+                    self._json(413, {"error": "AI editing currently supports drafts up to 30,000 characters."})
+                    return
+                if _ai_rate_limit_exceeded():
+                    self._json(429, {"error": "AI editing is busy. Wait a minute before trying again."})
+                    return
+                if not _AI_CONCURRENCY.acquire(blocking=False):
+                    self._json(503, {"error": "AI editing is at capacity. Try again shortly."})
+                    return
+                try:
+                    self._json(200, review_and_edit(draft))
+                except AIEditorError as exc:
+                    self._json(502, {"error": str(exc)})
+                finally:
+                    _AI_CONCURRENCY.release()
+            else:
+                if not _REVIEW_CONCURRENCY.acquire(blocking=False):
+                    self._json(503, {"error": "The review service is at capacity. Try again shortly."})
+                    return
+                try:
+                    self._json(200, review_text(draft))
+                finally:
+                    _REVIEW_CONCURRENCY.release()
         except (UnicodeDecodeError, json.JSONDecodeError, RecursionError):
             self._json(400, {"error": "Request body must be valid UTF-8 JSON."})
         except TimeoutError:

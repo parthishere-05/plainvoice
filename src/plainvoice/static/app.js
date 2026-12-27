@@ -1,6 +1,10 @@
 const draft = document.querySelector("#draft");
 const wordCount = document.querySelector("#word-count");
 const reviewButton = document.querySelector("#review");
+const aiReviewButton = document.querySelector("#ai-review");
+const aiOutput = document.querySelector("#ai-output");
+const aiConfigNote = document.querySelector("#ai-config-note");
+let latestAIResult = null;
 const buttonLabel = document.querySelector(".button-label");
 const emptyState = document.querySelector("#empty-state");
 const report = document.querySelector("#report");
@@ -19,6 +23,8 @@ function updateCount() {
 
 function invalidateReport() {
   latestReport = null;
+  latestAIResult = null;
+  aiOutput.classList.add("hidden");
   report.classList.add("hidden");
   emptyState.classList.remove("hidden");
   const hasDraft = Boolean(draft.value.trim());
@@ -109,9 +115,122 @@ async function reviewDraft() {
     }
   } finally {
     reviewButton.disabled = false;
-    buttonLabel.textContent = "Review draft";
+    buttonLabel.textContent = "Rule-based review";
   }
 }
+
+function appendTextList(target, values, emptyMessage) {
+  target.replaceChildren();
+  if (!values.length) { target.append(element("li", "", emptyMessage)); return; }
+  values.forEach((value) => target.append(element("li", "", value)));
+}
+
+function renderAIResult(data) {
+  latestAIResult = data;
+  emptyState.classList.add("hidden");
+  aiOutput.classList.remove("hidden");
+  document.querySelector("#result-title").textContent = "An actionable edit.";
+  statusPill.textContent = "AI reviewed";
+  document.querySelector("#ai-assessment").textContent = data.overall_assessment;
+  const priorities = document.querySelector("#ai-priorities");
+  const priorityList = document.querySelector("#ai-priority-list");
+  priorityList.replaceChildren();
+  if (data.priority_actions.length) {
+    data.priority_actions.forEach((item) => priorityList.append(element("li", "", item)));
+    priorities.classList.remove("hidden");
+  } else { priorities.classList.add("hidden"); }
+  const findings = document.querySelector("#ai-findings");
+  findings.replaceChildren();
+  if (!data.findings.length) findings.append(element("p", "small-muted", "The AI reviewer did not identify a specific issue that needs changing. Check the revised draft and verify its facts."));
+  data.findings.forEach((finding) => {
+    const card = element("article", "ai-finding");
+    const top = element("div", "ai-finding-top");
+    top.append(element("span", "ai-severity", finding.severity), element("h4", "", finding.issue));
+    card.append(top, element("blockquote", "", finding.excerpt));
+    card.append(element("p", "", finding.why_it_matters));
+    card.append(element("p", "", "Do this: " + finding.recommended_action));
+    if (finding.example_edit) card.append(element("p", "ai-example", "Example edit: " + finding.example_edit));
+    findings.append(card);
+  });
+  document.querySelector("#ai-revised-draft").value = data.revised_draft;
+  appendTextList(document.querySelector("#ai-revision-notes"), data.revision_notes, "No structural changes were necessary.");
+  appendTextList(document.querySelector("#ai-facts"), data.facts_to_verify, "No additional fact checks were flagged; you are still responsible for accuracy.");
+}
+
+async function refreshAIStatus() {
+  try {
+    const response = await fetch("/api/ai-status", {headers: {"Accept": "application/json"}});
+    if (!response.ok) throw new Error("status unavailable");
+    const data = await response.json();
+    aiReviewButton.disabled = !data.configured;
+    aiConfigNote.textContent = data.configured
+      ? "AI editor connected. Drafts are sent to the configured AI provider for processing."
+      : "AI editor is not configured on this server yet. Rule-based review remains available.";
+  } catch {
+    aiReviewButton.disabled = true;
+    aiConfigNote.textContent = "Could not check AI editor availability. Rule-based review remains available.";
+  }
+}
+
+async function runAIReview() {
+  if (!draft.value.trim()) { draft.focus(); statusPill.textContent = "Add text first"; return; }
+  const snapshot = draft.value;
+  aiReviewButton.disabled = true;
+  aiReviewButton.textContent = "Reviewing and editing…";
+  statusPill.textContent = "AI working";
+  aiConfigNote.textContent = "The AI editor is analyzing your draft. This may take several seconds.";
+  try {
+    const response = await fetch("/api/ai-review", {
+      method: "POST",
+      headers: {"Content-Type": "application/json"},
+      body: JSON.stringify({text: snapshot})
+    });
+    const data = await response.json();
+    if (!response.ok) throw new Error(data.error || "AI editing failed.");
+    if (draft.value !== snapshot) {
+      statusPill.textContent = "Draft changed";
+      aiConfigNote.textContent = "The draft changed while the AI review was running. Run it again on the current version.";
+      return;
+    }
+    renderAIResult(data);
+    aiConfigNote.textContent = "AI review complete. Check every suggestion and verify every factual claim before using the revision.";
+  } catch (error) {
+    if (draft.value === snapshot) {
+      aiOutput.classList.remove("hidden");
+      document.querySelector("#ai-assessment").textContent = error.message;
+      document.querySelector("#ai-priorities").classList.add("hidden");
+      document.querySelector("#ai-findings").replaceChildren();
+      document.querySelector("#ai-revised-draft").value = "";
+      document.querySelector("#ai-revision-notes").replaceChildren();
+      document.querySelector("#ai-facts").replaceChildren();
+      statusPill.textContent = "AI unavailable";
+      aiConfigNote.textContent = "The AI request did not complete. Your original draft has not been changed.";
+    }
+  } finally {
+    aiReviewButton.textContent = "AI review + edit";
+    refreshAIStatus();
+  }
+}
+
+aiReviewButton.addEventListener("click", runAIReview);
+
+document.querySelector("#copy-ai-revision").addEventListener("click", async () => {
+  const value = document.querySelector("#ai-revised-draft").value;
+  if (!value) return;
+  try { await navigator.clipboard.writeText(value); document.querySelector("#copy-ai-revision").textContent = "Copied"; }
+  catch { document.querySelector("#copy-ai-revision").textContent = "Copy unavailable"; }
+});
+
+document.querySelector("#apply-ai-revision").addEventListener("click", () => {
+  const revised = document.querySelector("#ai-revised-draft").value;
+  if (!revised.trim()) return;
+  draft.value = revised;
+  updateCount();
+  invalidateReport();
+  statusPill.textContent = "Revision applied";
+  aiConfigNote.textContent = "The suggested revision is now in the editor. Review it carefully before using it.";
+  draft.focus();
+});
 
 draft.addEventListener("input", () => {
   updateCount();
@@ -122,6 +241,8 @@ document.querySelector("#clear").addEventListener("click", () => {
   draft.value = "";
   updateCount();
   latestReport = null;
+  latestAIResult = null;
+  aiOutput.classList.add("hidden");
   report.classList.add("hidden");
   emptyState.classList.remove("hidden");
   emptyState.querySelector("h3").textContent = "Clarity over polish.";
@@ -166,3 +287,4 @@ document.querySelector("#copy-report").addEventListener("click", async () => {
   }
 });
 updateCount();
+refreshAIStatus();
