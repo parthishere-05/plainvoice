@@ -2,8 +2,8 @@ import json
 import threading
 import unittest
 from http.server import ThreadingHTTPServer
-from urllib.request import Request, urlopen
 from urllib.error import HTTPError
+from urllib.request import Request, urlopen
 
 from plainvoice.web import PlainvoiceHandler
 
@@ -22,42 +22,98 @@ class WebServerTests(unittest.TestCase):
         cls.server.server_close()
         cls.thread.join(timeout=2)
 
-    def test_homepage_is_served(self):
+    def post(self, body, *, content_type="application/json", extra_headers=None):
+        if not isinstance(body, bytes):
+            body = json.dumps(body).encode("utf-8")
+        headers = {"Content-Type": content_type}
+        headers.update(extra_headers or {})
+        request = Request(self.base + "/api/review", data=body, headers=headers)
+        return urlopen(request)
+
+    def assert_http_error(self, request_or_call, expected_status):
+        with self.assertRaises(HTTPError) as context:
+            if callable(request_or_call):
+                request_or_call()
+            else:
+                urlopen(request_or_call)
+        self.assertEqual(context.exception.code, expected_status)
+        context.exception.close()
+
+    def test_homepage_is_served_with_security_headers(self):
         with urlopen(self.base + "/") as response:
             body = response.read().decode("utf-8")
             self.assertEqual(response.status, 200)
             self.assertIn("Make the writing", body)
             self.assertEqual(response.headers.get("X-Content-Type-Options"), "nosniff")
             self.assertEqual(response.headers.get("X-Frame-Options"), "DENY")
-            self.assertIn("default-src 'self'", response.headers.get("Content-Security-Policy", ""))
+            self.assertIn("object-src 'none'", response.headers.get("Content-Security-Policy", ""))
+            self.assertEqual(response.headers.get("Cross-Origin-Resource-Policy"), "same-origin")
+            self.assertEqual(response.headers.get("Cache-Control"), "no-store")
+            self.assertNotIn("Python", response.headers.get("Server", ""))
+
+    def test_static_assets_are_served(self):
+        for path, marker in (("/styles.css", ":root"), ("/app.js", "reviewDraft")):
+            with self.subTest(path=path), urlopen(self.base + path) as response:
+                self.assertEqual(response.status, 200)
+                self.assertIn(marker, response.read().decode("utf-8"))
 
     def test_review_endpoint_returns_editorial_report(self):
-        payload = json.dumps({"text": "I am passionate about building tools."}).encode()
-        request = Request(self.base + "/api/review", data=payload, headers={"Content-Type": "application/json"})
-        with urlopen(request) as response:
+        with self.post({"text": "I am passionate about building tools."}) as response:
             report = json.loads(response.read())
         self.assertEqual(report["summary"]["words"], 6)
         self.assertGreater(report["summary"]["findings"], 0)
         self.assertIn("issues", report)
 
     def test_empty_text_is_rejected(self):
-        payload = json.dumps({"text": "  "}).encode()
-        request = Request(self.base + "/api/review", data=payload, headers={"Content-Type": "application/json"})
-        with self.assertRaises(HTTPError) as context:
-            urlopen(request)
-        self.assertEqual(context.exception.code, 400)
+        self.assert_http_error(lambda: self.post({"text": "  "}), 400)
+
+    def test_empty_request_body_is_rejected(self):
+        self.assert_http_error(lambda: self.post(b""), 400)
+
+    def test_invalid_json_is_rejected(self):
+        self.assert_http_error(lambda: self.post(b"{"), 400)
+
+    def test_missing_text_field_is_rejected(self):
+        self.assert_http_error(lambda: self.post({"draft": "some text"}), 400)
+
+    def test_non_json_content_type_is_rejected(self):
+        self.assert_http_error(
+            lambda: self.post(b'{"text":"hello"}', content_type="text/plain"),
+            415,
+        )
+
+    def test_cross_site_origin_is_rejected(self):
+        self.assert_http_error(
+            lambda: self.post(
+                {"text": "hello"},
+                extra_headers={"Origin": "http://attacker.example"},
+            ),
+            403,
+        )
+
+    def test_untrusted_host_is_rejected(self):
+        self.assert_http_error(
+            lambda: self.post(
+                {"text": "hello"},
+                extra_headers={"Host": f"attacker.example:{self.server.server_port}"},
+            ),
+            403,
+        )
+
+    def test_transfer_encoding_is_rejected(self):
+        self.assert_http_error(
+            lambda: self.post(
+                {"text": "hello"},
+                extra_headers={"Transfer-Encoding": "chunked"},
+            ),
+            400,
+        )
 
     def test_oversized_payload_is_rejected(self):
-        payload = json.dumps({"text": "x" * 1_000_001}).encode()
-        request = Request(self.base + "/api/review", data=payload, headers={"Content-Type": "application/json"})
-        with self.assertRaises(HTTPError) as context:
-            urlopen(request)
-        self.assertEqual(context.exception.code, 413)
+        self.assert_http_error(lambda: self.post({"text": "x" * 1_000_001}), 413)
 
     def test_unknown_route_is_not_found(self):
-        with self.assertRaises(HTTPError) as context:
-            urlopen(self.base + "/missing")
-        self.assertEqual(context.exception.code, 404)
+        self.assert_http_error(Request(self.base + "/missing"), 404)
 
 
 if __name__ == "__main__":
