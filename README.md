@@ -70,9 +70,9 @@ The analyzer is deliberately rule-based and uses only Python's standard library.
 
 ```bash
 python -m unittest discover -s tests -v
+```
 
 The GitHub Actions workflow runs the suite on Python 3.10–3.12 and builds and installs a wheel to verify that the browser assets are included.
-```
 
 ## Research and editorial references
 
