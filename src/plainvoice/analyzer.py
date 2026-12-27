@@ -215,13 +215,14 @@ def review_text(text: str) -> dict[str, object]:
         if count >= 3:
             matches = [item for item in openings if item[0] == opening]
             first = matches[0]
+            display_opening = " ".join(_WORD.findall(first[2])[:2])
             examples = "; ".join(
                 f"line {line}: {_excerpt(paragraph, 72)}"
                 for _, line, paragraph in matches[:4]
             )
             issues.append(Issue(
                 "repeated_paragraph_opening",
-                f"Repeated paragraph opening: “{opening}” ({count} paragraphs)",
+                f"Repeated paragraph opening: “{display_opening}” ({count} paragraphs)",
                 "suggestion",
                 first[1],
                 _excerpt(examples),
