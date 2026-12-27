@@ -140,7 +140,7 @@ class WebServerTests(unittest.TestCase):
         self.assert_http_error(lambda: self.post({"text": "x" * 240_001}), 413)
 
     def test_text_line_limit_is_enforced(self):
-        self.assert_http_error(lambda: self.post({"text": "x\\n" * 10_000}), 413)
+        self.assert_http_error(lambda: self.post({"text": "x\n" * 10_000}), 413)
 
     def test_empty_text_is_rejected(self):
         self.assert_http_error(lambda: self.post({"text": "  "}), 400)
