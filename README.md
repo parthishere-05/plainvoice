@@ -1,1 +1,96 @@
-# plainvoice
+# Plainvoice
+
+**A small, transparent writing reviewer for prose that should sound like its writer.**
+
+Plainvoice checks a draft for vague claims, familiar filler, repeated openings, repetitive transitions, unusually uniform paragraph shapes, and numbers that deserve verification. It reports *where to look and what to ask*; it does not rewrite the author's experience or assign an AI-authorship score.
+
+It is intended for cover letters, internship applications, professional emails, personal statements, project descriptions, and other prose where accuracy and individual voice matter.
+
+> Plainvoice is an editorial tool, not an AI detector or an AI-detector bypass. It cannot determine who wrote a document, and it does not promise any result from Turnitin, GPTZero, Pangram, Copyleaks, Originality, or similar services.
+
+## Why this exists
+
+Polished writing can still be vague. A sentence such as "I am passionate about innovation and making a meaningful impact" may be grammatically correct while telling a reader almost nothing. Plainvoice asks the writer to replace unsupported labels with evidence they can explain.
+
+It follows a conservative editorial approach:
+
+- Keep the writer's facts, position, uncertainty, and limitations.
+- Prefer direct verbs and concrete evidence over inflated claims.
+- Remove repeated assurances and stock transitions only when they add no information.
+- Preserve technical terms, measurements, quotations, and proper names.
+- Treat every rule as a prompt for human judgement, not a universal ban.
+- Do not optimise prose for detector outcomes.
+
+## Install
+
+Python 3.10 or newer. No runtime dependencies.
+
+```bash
+python -m venv .venv
+source .venv/bin/activate  # Windows: .venv\\Scripts\\activate
+python -m pip install -e .
+```
+
+## Use
+
+```bash
+plainvoice review examples/sample-letter.md
+plainvoice examples/sample-letter.md --format json
+cat draft.txt | plainvoice -
+```
+
+The command prints findings with source line numbers, excerpts, why a passage deserves attention, and a question the writer can use to revise it. JSON output is intended for editors or other tools that want to render the review differently.
+
+## Example finding
+
+```text
+Review familiar wording: I am passionate about
+Location: line 3 · Priority: suggestion
+Passage: I am passionate about building useful tools.
+Why review it: This wording can be useful, but it often carries less information than the sentence around it.
+Question to consider: Give the experience or question that sustains your interest.
+```
+
+This does **not** mean the sentence was written by AI. It means the writer might be able to say something more specific.
+
+## Included skill
+
+`skills/plainvoice-editor/SKILL.md` is an Agent Skills-style instruction file for assistants that support skill loading. It provides review, editing, and coaching modes for letters, applications, and emails. It is designed to preserve the writer's account and does not include a detector-evasion workflow. Install just this skill with:
+
+```bash
+npx skills add https://github.com/parthishere-05/plainvoice --skill plainvoice-editor
+```
+
+## Checks and limitations
+
+The current analyzer is deliberately rule-based and uses only Python's standard library. It is transparent, deterministic, and easy to audit, but it is not a grammar checker or semantic evaluator. It can miss context, flag harmless wording, and cannot assess whether a claim is true. A human must decide whether each suggestion is useful.
+
+```bash
+python -m unittest discover -s tests -v
+```
+
+## Research and editorial references
+
+The project borrows general editorial principles, not the text or distinctive style of the sources below.
+
+- blader, [Humanizer](https://github.com/blader/humanizer) — preserve meaning and voice; diagnose before rewriting; avoid routine filler and formulaic structure. Licensed MIT; see the source repository for its terms.
+- George Orwell, [Politics and the English Language](https://www.orwellfoundation.com/the-orwell-foundation/orwell/essays-and-other-%20works/politics-and-the-english-language/) — precision, plain wording, and resistance to stale phrases. Copyright status varies by jurisdiction; Plainvoice does not reproduce the essay.
+- William Strunk Jr., [The Elements of Style (1920 edition)](https://www.gutenberg.org/ebooks/37134) — a historical public-domain reference for concise composition and removing needless words.
+- Paul Graham, [Write Like You Talk](https://paulgraham.com/talk.html) (2015) — a useful test for whether formal prose has drifted too far from the writer's natural register; follow the writer and genre rather than forcing conversational language everywhere.
+- Amazon, [Jeff Bezos' original 1997 letter to shareholders](https://www.aboutamazon.com/news/company-news/amazons-original-1997-letter-to-shareholders) — a primary-source example of tying claims to metrics, strategy, and explicit decisions in business correspondence.
+- Stanford HAI, [AI-Detectors Biased Against Non-Native English Writers](https://hai.stanford.edu/news/ai-detectors-biased-against-non-native-english-writers) (2023) — evidence that detector outputs can be affected by language background and writing characteristics.
+- Van Vlasselaer et al., [Who wrote this? Evaluating the reliability of AI detection tools in higher education](https://link.springer.com/article/10.1007/s40979-026-00226-w) (2026) — comparison of detector performance across human, AI, hybrid, and humanised academic texts.
+- Sun, Liao & Ma, [Trusting AI to detect AI?](https://www.sciencedirect.com/science/article/pii/S0360131526000540) (2026) — systematic evaluation of detectors and the need for process-oriented assessment.
+- El Attar et al., [A Systematic Analysis of Linguistic Features in AI-Generated Text Detection Across Domains and Models](https://arxiv.org/abs/2606.04177) (2026) — linguistic features can be context-dependent across models and writing domains.
+- Turnitin, [Using the AI Writing Report](https://guides.turnitin.com/hc/en-us/articles/22774058814093-Using-the-AI-Writing-Report) — vendor documentation on qualifying text and limitations.
+- Jabarian & Imas, [Artificial Writing and Automated Detection](https://www.nber.org/papers/w34223) (NBER Working Paper 34223, 2025) — compares detector false-positive and false-negative rates and argues that error tolerance should be made explicit.
+
+Research findings are not a guarantee about every detector, genre, language, or individual document. See each source for its sample, methodology, date, and limitations.
+
+## Contributing
+
+Please include a failing test for each new rule. Rules should explain the editorial question, include a false-positive warning, and avoid making claims about authorship. Do not add rules whose stated purpose is to bypass an AI detector.
+
+## License
+
+MIT. See [LICENSE](LICENSE).
