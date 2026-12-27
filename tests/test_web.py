@@ -141,8 +141,25 @@ class WebServerTests(unittest.TestCase):
             400,
         )
 
-    def test_oversized_payload_is_rejected(self):
-        self.assert_http_error(lambda: self.post({"text": "x" * 1_000_001}), 413)
+    def test_oversized_payload_is_rejected_before_body_is_read(self):
+        from http.client import HTTPConnection
+
+        connection = HTTPConnection("127.0.0.1", self.server.server_port, timeout=2)
+        try:
+            connection.putrequest("POST", "/api/review")
+            connection.putheader("Content-Type", "application/json")
+            connection.putheader("Content-Length", "1000001")
+            connection.endheaders()
+            response = connection.getresponse()
+            self.assertEqual(response.status, 413)
+            response.read()
+        finally:
+            connection.close()
+
+    def test_lone_unicode_surrogate_is_rejected(self):
+        # JSON's \u escape can represent a lone UTF-16 surrogate even though
+        # that value cannot be encoded as valid UTF-8 in the response.
+        self.assert_http_error(lambda: self.post(b'{"text":"\\ud800"}'), 400)
 
     def test_unknown_route_is_not_found(self):
         self.assert_http_error(Request(self.base + "/missing"), 404)
