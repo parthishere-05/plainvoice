@@ -31,11 +31,11 @@ Instead of relying on a broad claim such as “I have excellent problem-solving 
 
 ### What Plainvoice does — and does not do
 
-**It does:** flag generic wording, vague claims, repeated openings and transitions, uniform paragraph patterns, and numbers worth verifying. It explains the concern and offers a question to guide your own revision.
+**It does:** provide a free deterministic review of generic wording, vague claims, repeated openings and transitions, uniform paragraph patterns, and numbers worth verifying. When the optional AI editor is configured, it can also explain weaknesses, recommend specific changes, and generate a complete suggested revision for you to inspect and apply.
 
-**It does not:** automatically rewrite your draft, verify factual claims, detect AI authorship, or guarantee any AI-detector outcome. A finding is a prompt for human judgement, not proof that a sentence is wrong or AI-generated.
+**It does not:** verify factual claims, detect AI authorship, or guarantee any AI-detector outcome. AI suggestions can be wrong; the writer must verify all facts and decide whether to apply a revision. A finding is a prompt for human judgement, not proof that a sentence is wrong or AI-generated.
 
-**Privacy:** The public website sends your draft to the hosted Plainvoice server over HTTPS for processing. The application does not save draft content or log request content. Hosting providers and network infrastructure may process connection metadata. Do not submit confidential or sensitive information.
+**Privacy:** The public website sends your draft to the hosted Plainvoice server over HTTPS. Rule-based review runs on that server. If you choose **AI review + edit**, the draft is also sent to Groq's API for model processing. The application does not save draft content or log request content. Hosting providers and the AI provider may process request data under their respective terms. Do not submit confidential, personal, regulated or otherwise sensitive information.
 
 > Plainvoice is an editorial tool, not an AI detector or an AI-detector bypass. It cannot determine who wrote a document, and it does not promise any result from Turnitin, GPTZero, Pangram, Copyleaks, Originality, or similar services.
 
@@ -53,6 +53,19 @@ plainvoice-web
 ```
 
 Open **http://127.0.0.1:8000** in your browser. Local mode binds exclusively to the IPv4 loopback address (127.0.0.1); it does not provide LAN access. Use `--port 8001` to choose another local port. Paste a draft and select **Review draft**. The interface shows word, paragraph and sentence counts, rule-based findings, excerpts, and revision questions.
+
+### Optional AI editorial agent
+
+The rule-based review works without an AI key. To enable **AI review + edit**, configure a Groq API key on the server:
+
+- `GROQ_API_KEY`: secret API key stored in the hosting provider's environment settings (never put it in frontend code or commit it).
+- `GROQ_MODEL`: optional model override. The default is `openai/gpt-oss-20b`.
+
+The AI endpoint returns structured editorial findings, priority actions, a full suggested revision, revision notes and facts the writer should verify. It uses Groq Structured Outputs with a JSON Schema, then validates the returned structure server-side. The revised draft is shown separately; it is never applied until the writer chooses **Use this version**.
+
+The AI editor has a 30,000-character input limit, a per-process concurrency cap and a stricter in-process request ceiling. These are basic safeguards, not distributed abuse protection. AI usage may incur provider charges according to the account's plan and current pricing. Configure billing/limits with the provider before making the feature public.
+
+For local development, set `GROQ_API_KEY` in your shell environment before starting `plainvoice-web`. For Render, add it under the service's Environment page and redeploy. Do not paste the key into issues, pull requests, source files or the browser.
 
 ### Public hosting
 
