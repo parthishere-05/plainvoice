@@ -5,7 +5,7 @@
 
 **Write clearly. Keep your voice.**
 
-Plainvoice is a free editorial review tool for finding vague claims, generic phrases, familiar filler and repetitive writing patterns. It helps you see *where to look and what to ask* while keeping the facts, judgement and voice yours.
+Plainvoice combines transparent editorial checks with an optional AI editing agent. It finds vague claims, generic phrases, familiar filler and repetitive patterns, then the AI editor can explain weaknesses and prepare a context-aware revision for you to inspect. Your facts and voice remain yours; revisions are never applied without your approval.
 
 ## Try it online
 
