@@ -51,6 +51,31 @@ My project used SQLite for storage."""
         report = review_text("Latency fell from 8 seconds to 2.4 seconds in our test.")
         self.assertIn("verify_quantified_claim", {x["code"] for x in report["issues"]})
 
+    def test_word_count_uses_reviewable_prose(self):
+        draft = """Prose words.
+
+\`\`\`python
+hidden code words
+\`\`\`
+
+| table | words |
+|---|---|
+| hidden | content |"""
+        report = review_text(draft)
+        self.assertEqual(report["summary"]["words"], 2)
+        self.assertEqual(report["summary"]["paragraphs"], 1)
+
+    def test_code_does_not_inflate_repeated_transition_findings(self):
+        draft = """Furthermore, one prose point.
+
+\`\`\`text
+Furthermore, code point one.
+Furthermore, code point two.
+\`\`\`"""
+        report = review_text(draft)
+        codes = {item["code"] for item in report["issues"]}
+        self.assertNotIn("repeated_transition", codes)
+
     def test_no_ai_probability_is_returned(self):
         report = review_text("A short paragraph with an ordinary sentence.")
         self.assertNotIn("ai_probability", report)
