@@ -146,10 +146,22 @@ class PlainvoiceHandler(BaseHTTPRequestHandler):
             return
 
         content_lengths = self.headers.get_all("Content-Length", [])
-        if len(content_lengths) != 1 or not content_lengths[0].strip().isdigit():
-            self._json(411, {"error": "A valid Content-Length header is required."})
+        if not content_lengths:
+            self._json(411, {"error": "A Content-Length header is required."})
             return
-        length = int(content_lengths[0].strip())
+        if len(content_lengths) != 1:
+            self._json(400, {"error": "Exactly one Content-Length header is required."})
+            return
+
+        raw_length = content_lengths[0].strip()
+        if not raw_length.isascii() or not raw_length.isdecimal():
+            self._json(400, {"error": "Content-Length must be a non-negative integer."})
+            return
+        normalized_length = raw_length.lstrip("0") or "0"
+        if len(normalized_length) > 7:
+            self._json(413, {"error": "Submit no more than 1 MB of text."})
+            return
+        length = int(normalized_length)
         if length == 0:
             self._json(400, {"error": "Request body is empty."})
             return
