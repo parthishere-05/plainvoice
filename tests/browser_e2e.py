@@ -1,0 +1,128 @@
+"""Real-browser regression tests for the Plainvoice local editor."""
+
+from __future__ import annotations
+
+import threading
+import unittest
+from http.server import ThreadingHTTPServer
+
+from playwright.sync_api import sync_playwright
+
+from plainvoice.web import PlainvoiceHandler
+
+
+class BrowserEditorTests(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.server = ThreadingHTTPServer(("127.0.0.1", 0), PlainvoiceHandler)
+        cls.thread = threading.Thread(target=cls.server.serve_forever, daemon=True)
+        cls.thread.start()
+        cls.base = f"http://127.0.0.1:{cls.server.server_port}"
+        cls.playwright = sync_playwright().start()
+        cls.browser = cls.playwright.chromium.launch()
+
+    @classmethod
+    def tearDownClass(cls):
+        cls.browser.close()
+        cls.playwright.stop()
+        cls.server.shutdown()
+        cls.server.server_close()
+        cls.thread.join(timeout=2)
+
+    def setUp(self):
+        self.context = self.browser.new_context(
+            permissions=["clipboard-read", "clipboard-write"]
+        )
+        self.page = self.context.new_page()
+        self.page.goto(self.base, wait_until="networkidle")
+
+    def tearDown(self):
+        self.context.close()
+
+    def load_and_review_sample(self):
+        self.page.get_by_role("button", name="Load sample").click()
+        self.assertGreater(
+            int(self.page.locator("#word-count").inner_text().split()[0]), 0
+        )
+        self.page.get_by_role("button", name="Review draft").click()
+        self.page.get_by_text("Reviewed", exact=True).wait_for()
+        self.page.locator("#report").wait_for(state="visible")
+
+    def test_sample_review_renders_findings_and_metrics(self):
+        self.load_and_review_sample()
+        self.assertRegex(self.page.locator("#finding-count").inner_text(), r"\d+ findings?")
+        self.assertGreater(self.page.locator("#metrics .metric").count(), 0)
+        self.assertGreater(self.page.locator("#findings").inner_text().__len__(), 0)
+
+    def test_editing_after_review_invalidates_old_report(self):
+        self.load_and_review_sample()
+        self.page.get_by_label("Paste or write your draft").fill(
+            "A new draft with a concrete result."
+        )
+        self.assertFalse(self.page.locator("#report").is_visible())
+        self.assertTrue(self.page.locator("#empty-state").is_visible())
+        self.assertEqual(self.page.locator("#status-pill").inner_text(), "Not reviewed")
+
+    def test_clear_resets_editor_and_review_state(self):
+        self.load_and_review_sample()
+        self.page.get_by_role("button", name="Clear").click()
+        self.assertEqual(self.page.get_by_label("Paste or write your draft").input_value(), "")
+        self.assertEqual(self.page.locator("#word-count").inner_text(), "0 words")
+        self.assertEqual(self.page.locator("#status-pill").inner_text(), "Waiting")
+        self.assertFalse(self.page.locator("#report").is_visible())
+
+    def test_copy_review_writes_report_to_clipboard(self):
+        self.load_and_review_sample()
+        self.page.get_by_role("button", name="Copy review").click()
+        self.page.get_by_role("button", name="Copied").wait_for()
+        copied = self.page.evaluate("navigator.clipboard.readText()")
+        self.assertIn("PLAINVOICE EDITORIAL REVIEW", copied)
+        self.assertIn("Limitations", copied)
+
+    def test_slow_response_for_old_draft_is_not_rendered(self):
+        self.page.get_by_label("Paste or write your draft").fill(
+            "I am passionate about innovation and making an impact."
+        )
+        self.page.evaluate(
+            """() => {
+                const originalFetch = window.fetch.bind(window);
+                window.fetch = async (...args) => {
+                    await new Promise(resolve => setTimeout(resolve, 350));
+                    return originalFetch(...args);
+                };
+            }"""
+        )
+        self.page.get_by_role("button", name="Review draft").click()
+        self.page.get_by_label("Paste or write your draft").fill(
+            "This is the replacement draft."
+        )
+        self.page.wait_for_timeout(450)
+        self.assertEqual(self.page.locator("#status-pill").inner_text(), "Draft changed")
+        self.assertFalse(self.page.locator("#report").is_visible())
+
+    def test_api_failure_shows_recoverable_error(self):
+        self.page.route("**/api/review", lambda route: route.abort())
+        self.page.get_by_label("Paste or write your draft").fill(
+            "A draft that will fail to submit."
+        )
+        self.page.get_by_role("button", name="Review draft").click()
+        self.page.get_by_text("Could not review", exact=True).wait_for()
+        self.assertTrue(self.page.get_by_text("Something went wrong.", exact=True).is_visible())
+        self.assertTrue(self.page.get_by_role("button", name="Review draft").is_enabled())
+
+    def test_editor_has_programmatic_label_and_keyboard_submission(self):
+        editor = self.page.get_by_label("Paste or write your draft")
+        self.assertTrue(editor.is_visible())
+        editor.fill("I am passionate about creating useful systems.")
+        editor.focus()
+        self.page.keyboard.press("Tab")
+        self.assertEqual(self.page.evaluate("document.activeElement.id"), "clear")
+        self.page.keyboard.press("Tab")
+        self.assertEqual(self.page.evaluate("document.activeElement.id"), "review")
+        self.page.keyboard.press("Enter")
+        self.page.get_by_text("Reviewed", exact=True).wait_for()
+        self.assertTrue(self.page.locator("#report").is_visible())
+
+
+if __name__ == "__main__":
+    unittest.main()
