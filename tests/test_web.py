@@ -218,7 +218,9 @@ class WebServerTests(unittest.TestCase):
         self.assert_http_error(lambda: self.post(b'{"text":"\\ud800"}'), 400)
 
     def test_unknown_route_is_not_found(self):
-        self.assert_http_erro    def test_health_check_is_available_for_render_probes(self):
+        self.assert_http_error(Request(self.base + "/missing"), 404)
+
+    def test_health_check_is_available_for_render_probes(self):
         with urlopen(self.base + "/healthz") as response:
             self.assertEqual(response.status, 200)
             self.assertEqual(response.read(), b"ok")
@@ -251,9 +253,6 @@ class WebServerTests(unittest.TestCase):
     def test_rate_limit_returns_recoverable_429(self):
         with patch("plainvoice.web._rate_limit_exceeded", return_value=True):
             self.assert_http_error(lambda: self.post({"text": "A small draft."}), 429)
-
-
-r(Request(self.base + "/missing"), 404)
 
 
 if __name__ == "__main__":
