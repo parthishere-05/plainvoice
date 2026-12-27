@@ -48,6 +48,13 @@ ABSTRACT_SELF_CLAIMS = (
     ("team player", "Describe a concrete contribution made with other people."),
     ("strong problem-solving skills", "Describe the problem, investigation, and fix."),
 )
+VAGUE_APPLICATION_CLAIMS = (
+    ("confidence in my ability to grow", "What have you already done that shows how you respond to a difficult learning curve? Give one specific example."),
+    ("opportunity to demonstrate", "Replace the promise to demonstrate your ability with one piece of evidence: a component you built, a decision you made, or a problem you solved."),
+    ("curiosity, persistence and accountability", "Choose one of these qualities and show it through a specific action, obstacle, or responsibility rather than listing positive traits."),
+    ("how far I can develop", "Name the skill or responsibility you want to develop and what you have already done to prepare for it."),
+    ("real problem, guidance and responsibility", "Be specific about the kind of problem or responsibility you are prepared to take on. Avoid relying on broad motivational phrasing."),
+)
 TRANSITIONS = ("furthermore", "moreover", "additionally", "consequently", "therefore", "ultimately", "overall")
 
 _SENTENCE_BOUNDARY = re.compile(r"(?<=[.!?])\s+(?=[A-Z0-9])")
@@ -148,6 +155,15 @@ def review_text(text: str) -> dict[str, object]:
             issues.append(Issue("unsupported_self_claim", f"Support the claim: {phrase}", "review",
                                 line, excerpt,
                                 "A reader cannot assess a personal quality from the label alone. An example makes the claim more useful.",
+                                prompt))
+
+    for phrase, prompt in VAGUE_APPLICATION_CLAIMS:
+        found = _line_for_phrase(paragraphs, phrase)
+        if found:
+            line, excerpt = found
+            issues.append(Issue("vague_application_claim", f"Make this application claim specific: {phrase}", "suggestion",
+                                line, excerpt,
+                                "This wording expresses motivation or confidence, but it does not yet show the reader what you have done or what you can contribute. Keep it if it reflects your intent; strengthen it with concrete evidence.",
                                 prompt))
 
     openings = []
