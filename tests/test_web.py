@@ -58,11 +58,28 @@ class WebServerTests(unittest.TestCase):
                 self.assertIn(marker, response.read().decode("utf-8"))
 
     def test_review_endpoint_returns_editorial_report(self):
-        with self.post({"text": "I am passionate about building tools."}) as response:
+        with self.post(
+            {"text": "I am passionate about building tools."},
+            extra_headers={"Origin": self.base},
+        ) as response:
             report = json.loads(response.read())
         self.assertEqual(report["summary"]["words"], 6)
         self.assertGreater(report["summary"]["findings"], 0)
         self.assertIn("issues", report)
+
+    def test_content_length_is_required(self):
+        from http.client import HTTPConnection
+
+        connection = HTTPConnection("127.0.0.1", self.server.server_port, timeout=2)
+        try:
+            connection.putrequest("POST", "/api/review")
+            connection.putheader("Content-Type", "application/json")
+            connection.endheaders()
+            response = connection.getresponse()
+            self.assertEqual(response.status, 411)
+            response.read()
+        finally:
+            connection.close()
 
     def test_empty_text_is_rejected(self):
         self.assert_http_error(lambda: self.post({"text": "  "}), 400)
