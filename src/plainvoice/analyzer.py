@@ -50,15 +50,15 @@ ABSTRACT_SELF_CLAIMS = (
 )
 TRANSITIONS = ("furthermore", "moreover", "additionally", "consequently", "therefore", "ultimately", "overall")
 
-_SENTENCE_BOUNDARY = re.compile(r"(?<=[.!?])\s+(?=[\"'“‘(]*[A-Z0-9])")
+_SENTENCE_BOUNDARY = re.compile(r"(?<=[.!?])\\s+(?=[\\\"'“‘(]*[A-Z0-9])")
 _WORD = re.compile(r"[A-Za-z0-9]+(?:['’][A-Za-z0-9]+)?")
-_NUMBER = re.compile(r"(?<!\w)(?:\d+(?:\.\d+)?%?|₹\s?\d[\d,]*(?:\.\d+)?|\$\s?\d[\d,]*(?:\.\d+)?)(?!\w)")
+_NUMBER = re.compile(r"(?<!\\w)(?:\\d+(?:\\.\\d+)?%?|₹\\s?\\d[\\d,]*(?:\\.\\d+)?|\\$\\s?\\d[\\d,]*(?:\\.\\d+)?)(?!\\w)")
 
 
 def _clean_line(line: str) -> str:
-    line = re.sub(r"^\s{0,3}#{1,6}\s+", "", line)
-    line = re.sub(r"^\s*(?:[-*+]\s+|\d+[.)]\s+)", "", line)
-    line = re.sub(r"^\s*>\s?", "", line)
+    line = re.sub(r"^\\s{0,3}#{1,6}\\s+", "", line)
+    line = re.sub(r"^\\s*(?:[-*+]\\s+|\\d+[.)]\\s+)", "", line)
+    line = re.sub(r"^\\s*>\\s?", "", line)
     return line.strip()
 
 
@@ -86,7 +86,7 @@ def extract_paragraphs(text: str) -> list[Paragraph]:
         if not raw.strip() or raw.lstrip().startswith("|") or raw.lstrip().startswith("---"):
             flush()
             continue
-        if re.match(r"^\s{0,3}#{1,6}\s+", raw):
+        if re.match(r"^\\s{0,3}#{1,6}\\s+", raw):
             flush()
             continue
         if not current:
@@ -102,7 +102,7 @@ def split_sentences(text: str) -> list[str]:
 
 
 def _excerpt(text: str, limit: int = 180) -> str:
-    compact = re.sub(r"\s+", " ", text).strip()
+    compact = re.sub(r"\\s+", " ", text).strip()
     return compact if len(compact) <= limit else compact[: limit - 1].rstrip() + "…"
 
 
@@ -123,15 +123,15 @@ def _coefficient_of_variation(values: list[float]) -> float:
 def review_text(text: str) -> dict[str, object]:
     """Return editorial prompts, not an authorship or detector score."""
     paragraphs = extract_paragraphs(text)
+    prose_text = "\\n".join(paragraph.text for paragraph in paragraphs)
     sentences = [sentence for paragraph in paragraphs for sentence in split_sentences(paragraph.text)]
-    word_count = len(_WORD.findall(text))
+    word_count = len(_WORD.findall(prose_text))
     issues: list[Issue] = []
 
     if not paragraphs:
-        return {"summary": {"words": word_count, "paragraphs": 0, "sentences": 0, "findings": 0},
+        return {"summary": {"words": 0, "paragraphs": 0, "sentences": 0, "findings": 0},
                 "issues": [], "limitations": _limitations()}
 
-    lower_text = text.lower()
     for phrase, prompt in STOCK_PHRASES:
         found = _line_for_phrase(paragraphs, phrase)
         if found:
@@ -164,8 +164,9 @@ def review_text(text: str) -> dict[str, object]:
                                 "Repeated openings can make a letter or essay feel mechanically segmented.",
                                 "Read the paragraph openings together. Keep the sequence where it helps; otherwise vary the route into the point or combine paragraphs that make the same move."))
 
+    lower_prose = prose_text.lower()
     for transition in TRANSITIONS:
-        if len(re.findall(r"\b" + re.escape(transition) + r"\b", lower_text)) >= 3:
+        if len(re.findall(r"\\b" + re.escape(transition) + r"\\b", lower_prose)) >= 3:
             found = _line_for_phrase(paragraphs, transition)
             if found:
                 issues.append(Issue("repeated_transition", f"Repeated transition: {transition}",
