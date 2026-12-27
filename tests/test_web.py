@@ -1,10 +1,12 @@
 import json
 import threading
 import os
+import os
 import unittest
 from http.server import ThreadingHTTPServer
 from urllib.error import HTTPError
 from urllib.request import Request, urlopen
+from unittest.mock import patch
 from unittest.mock import patch
 
 from plainvoice.web import PlainvoiceHandler
@@ -216,7 +218,42 @@ class WebServerTests(unittest.TestCase):
         self.assert_http_error(lambda: self.post(b'{"text":"\\ud800"}'), 400)
 
     def test_unknown_route_is_not_found(self):
-        self.assert_http_error(Request(self.base + "/missing"), 404)
+        self.assert_http_erro    def test_health_check_is_available_for_render_probes(self):
+        with urlopen(self.base + "/healthz") as response:
+            self.assertEqual(response.status, 200)
+            self.assertEqual(response.read(), b"ok")
+
+    def test_public_host_allowlist_accepts_exact_https_host(self):
+        with patch.dict(os.environ, {"PLAINVOICE_ALLOWED_HOSTS": "plainvoice-test.onrender.com"}):
+            with self.post(
+                {"text": "A concrete result from a real project."},
+                extra_headers={
+                    "Host": "plainvoice-test.onrender.com",
+                    "Origin": "https://plainvoice-test.onrender.com",
+                },
+            ) as response:
+                self.assertEqual(response.status, 200)
+                self.assertIn("issues", json.loads(response.read()))
+
+    def test_public_host_allowlist_rejects_unlisted_host(self):
+        with patch.dict(os.environ, {"PLAINVOICE_ALLOWED_HOSTS": "plainvoice-test.onrender.com"}):
+            self.assert_http_error(
+                lambda: self.post(
+                    {"text": "A concrete result from a real project."},
+                    extra_headers={
+                        "Host": "attacker.onrender.com",
+                        "Origin": "https://attacker.onrender.com",
+                    },
+                ),
+                403,
+            )
+
+    def test_rate_limit_returns_recoverable_429(self):
+        with patch("plainvoice.web._rate_limit_exceeded", return_value=True):
+            self.assert_http_error(lambda: self.post({"text": "A small draft."}), 429)
+
+
+r(Request(self.base + "/missing"), 404)
 
 
 if __name__ == "__main__":
