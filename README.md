@@ -34,7 +34,7 @@ python -m pip install -e .
 ## Use
 
 ```bash
-plainvoice review examples/sample-letter.md
+plainvoice examples/sample-letter.md
 plainvoice examples/sample-letter.md --format json
 cat draft.txt | plainvoice -
 ```
