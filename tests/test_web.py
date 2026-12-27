@@ -1,12 +1,10 @@
 import json
+import os
 import threading
-import os
-import os
 import unittest
 from http.server import ThreadingHTTPServer
 from urllib.error import HTTPError
 from urllib.request import Request, urlopen
-from unittest.mock import patch
 from unittest.mock import patch
 
 from plainvoice.web import PlainvoiceHandler
