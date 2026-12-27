@@ -81,6 +81,21 @@ class WebServerTests(unittest.TestCase):
         finally:
             connection.close()
 
+    def test_extremely_long_content_length_is_rejected_without_integer_overflow(self):
+        from http.client import HTTPConnection
+
+        connection = HTTPConnection("127.0.0.1", self.server.server_port, timeout=2)
+        try:
+            connection.putrequest("POST", "/api/review")
+            connection.putheader("Content-Type", "application/json")
+            connection.putheader("Content-Length", "9" * 5000)
+            connection.endheaders()
+            response = connection.getresponse()
+            self.assertEqual(response.status, 413)
+            response.read()
+        finally:
+            connection.close()
+
     def test_empty_text_is_rejected(self):
         self.assert_http_error(lambda: self.post({"text": "  "}), 400)
 
