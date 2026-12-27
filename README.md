@@ -21,7 +21,7 @@ python -m pip install -e .
 plainvoice-web
 ```
 
-Open **http://127.0.0.1:8000** in your browser. The server binds to localhost by default. Paste a draft and select **Review draft**. The interface shows word, paragraph and sentence counts, rule-based findings, excerpts, and revision questions. You can copy the report or load the sample draft.
+Open **http://127.0.0.1:8000** in your browser. The server binds exclusively to the IPv4 loopback address (127.0.0.1); it does not provide a LAN or public-network bind option. Use `--port 8001` to choose another local port. Paste a draft and select **Review draft**. The interface shows word, paragraph and sentence counts, rule-based findings, excerpts, and revision questions. You can copy the report or load the sample draft.
 
 The browser interface sends text to the local Python process on your machine. The current version does not save drafts or call an external AI API. Do not expose the server to a public network without adding authentication, TLS, request controls, and a suitable deployment/privacy policy.
 
@@ -70,6 +70,8 @@ The analyzer is deliberately rule-based and uses only Python's standard library.
 
 ```bash
 python -m unittest discover -s tests -v
+
+The GitHub Actions workflow runs the suite on Python 3.10–3.12 and builds and installs a wheel to verify that the browser assets are included.
 ```
 
 ## Research and editorial references
