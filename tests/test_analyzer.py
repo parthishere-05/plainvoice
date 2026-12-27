@@ -54,9 +54,9 @@ My project used SQLite for storage."""
     def test_word_count_uses_reviewable_prose(self):
         draft = """Prose words.
 
-\`\`\`python
+```python
 hidden code words
-\`\`\`
+```
 
 | table | words |
 |---|---|
@@ -68,10 +68,10 @@ hidden code words
     def test_code_does_not_inflate_repeated_transition_findings(self):
         draft = """Furthermore, one prose point.
 
-\`\`\`text
+```text
 Furthermore, code point one.
 Furthermore, code point two.
-\`\`\`"""
+```"""
         report = review_text(draft)
         codes = {item["code"] for item in report["issues"]}
         self.assertNotIn("repeated_transition", codes)
