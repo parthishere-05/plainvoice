@@ -115,7 +115,7 @@ async function reviewDraft() {
     }
   } finally {
     reviewButton.disabled = false;
-    buttonLabel.textContent = "Review draft";
+    buttonLabel.textContent = "Rule-based review";
   }
 }
 
