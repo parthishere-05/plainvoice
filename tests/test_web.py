@@ -27,6 +27,9 @@ class WebServerTests(unittest.TestCase):
             body = response.read().decode("utf-8")
             self.assertEqual(response.status, 200)
             self.assertIn("Make the writing", body)
+            self.assertEqual(response.headers.get("X-Content-Type-Options"), "nosniff")
+            self.assertEqual(response.headers.get("X-Frame-Options"), "DENY")
+            self.assertIn("default-src 'self'", response.headers.get("Content-Security-Policy", ""))
 
     def test_review_endpoint_returns_editorial_report(self):
         payload = json.dumps({"text": "I am passionate about building tools."}).encode()
@@ -43,6 +46,13 @@ class WebServerTests(unittest.TestCase):
         with self.assertRaises(HTTPError) as context:
             urlopen(request)
         self.assertEqual(context.exception.code, 400)
+
+    def test_oversized_payload_is_rejected(self):
+        payload = json.dumps({"text": "x" * 1_000_001}).encode()
+        request = Request(self.base + "/api/review", data=payload, headers={"Content-Type": "application/json"})
+        with self.assertRaises(HTTPError) as context:
+            urlopen(request)
+        self.assertEqual(context.exception.code, 413)
 
     def test_unknown_route_is_not_found(self):
         with self.assertRaises(HTTPError) as context:
