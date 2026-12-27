@@ -126,7 +126,7 @@ kbd{font-family:ui-monospace,monospace;font-size:9px;border:1px solid #d8dcd5;bo
 .ai-finding .ai-example{color:#315d4b}
 .ai-revision{margin:18px 0}
 .ai-revision-head{margin-bottom:9px}
-#ai-revised-draft{width:100%;min-height:240px;border:1px solid #deded6;border-radius:8px;padding:13px;font:13px/1.7 inherit;background:#fffefa;color:#20231f;resize:vertical}
+#ai-revised-draft{width:100%;min-height:240px;border:1px solid #deded6;border-radius:8px;padding:13px;font:inherit;font-size:13px;line-height:1.7;background:#fffefa;color:#20231f;resize:vertical}
 .ai-revision-actions{display:flex;justify-content:flex-end;gap:10px;flex-wrap:wrap;margin-top:10px}
 .ai-notes-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px}
 .ai-notes-grid>div{margin:0}
