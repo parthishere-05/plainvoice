@@ -31,7 +31,7 @@
           <button class="text-button" id="load-sample" type="button">Load sample ↗</button>
         </div>
         <label class="sr-only" for="draft">Paste or write your draft</label>
-        <textarea id="draft" spellcheck="true" placeholder="Paste a cover letter, personal statement, email or project description…"></textarea>
+        <textarea id="draft" maxlength="240000" spellcheck="true" aria-describedby="privacy-note" placeholder="Paste a cover letter, personal statement, email or project description…"></textarea>
         <div class="editor-foot">
           <span id="word-count">0 words</span>
           <div class="editor-actions">
@@ -39,7 +39,7 @@
             <button class="primary-button" id="review" type="button"><span class="button-label">Review draft</span><span aria-hidden="true">→</span></button>
           </div>
         </div>
-        <p class="privacy-note"><span class="privacy-dot"></span> Your text is sent only to this local Plainvoice process. It is not saved.</p>
+        <p class="privacy-note" id="privacy-note"><span class="privacy-dot"></span> Your text is sent only to this local Plainvoice process. It is not saved.</p>
       </div>
 
       <aside class="results-panel" aria-live="polite" aria-atomic="false">
