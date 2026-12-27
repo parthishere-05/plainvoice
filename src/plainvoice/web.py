@@ -1,12 +1,16 @@
-"""Local browser interface for Plainvoice; drafts are processed in this process only."""
+"""HTTP interface for Plainvoice, usable locally and behind a trusted public host."""
 
 from __future__ import annotations
 
 import argparse
+from collections import deque
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 import ipaddress
 import json
+import os
 from pathlib import Path
+import threading
+import time
 from urllib.parse import urlsplit
 
 from .analyzer import review_text
@@ -16,6 +20,11 @@ _MAX_BODY_BYTES = 1_000_000
 _MAX_TEXT_CHARS = 240_000
 _MAX_LINES = 10_000
 _REQUEST_TIMEOUT_SECONDS = 10
+_RATE_LIMIT_WINDOW_SECONDS = 60
+_RATE_LIMIT_MAX_REQUESTS = 120
+_REVIEW_CONCURRENCY = threading.BoundedSemaphore(8)
+_RATE_LOCK = threading.Lock()
+_REQUEST_TIMES: deque[float] = deque()
 
 
 def _port_number(value: str) -> int:
@@ -29,14 +38,33 @@ def _port_number(value: str) -> int:
     return port
 
 
+def _allowed_hosts() -> set[str]:
+    """Read exact public hostnames; never accept wildcard host patterns."""
+    return {
+        item.strip().rstrip(".").lower()
+        for item in os.environ.get("PLAINVOICE_ALLOWED_HOSTS", "").split(",")
+        if item.strip()
+    }
+
+
+def _rate_limit_exceeded() -> bool:
+    """Apply a deliberately conservative per-process request ceiling."""
+    now = time.monotonic()
+    with _RATE_LOCK:
+        while _REQUEST_TIMES and now - _REQUEST_TIMES[0] >= _RATE_LIMIT_WINDOW_SECONDS:
+            _REQUEST_TIMES.popleft()
+        if len(_REQUEST_TIMES) >= _RATE_LIMIT_MAX_REQUESTS:
+            return True
+        _REQUEST_TIMES.append(now)
+        return False
+
+
 class PlainvoiceHandler(BaseHTTPRequestHandler):
-    # Avoid exposing the Python runtime version in the Server response header.
     server_version = "Plainvoice"
     sys_version = ""
 
     def setup(self) -> None:
         super().setup()
-        # Bound slow/incomplete local requests so worker threads cannot wait forever.
         self.connection.settimeout(_REQUEST_TIMEOUT_SECONDS)
 
     def _send(self, status: int, body: bytes, content_type: str) -> None:
@@ -59,63 +87,78 @@ class PlainvoiceHandler(BaseHTTPRequestHandler):
         self.end_headers()
         self.wfile.write(body)
 
-    def _is_loopback_authority(self, authority: str) -> bool:
-        """Accept only localhost/loopback authorities on this server's port."""
+    def _parse_authority(self, authority: str) -> tuple[str, int | None] | None:
         try:
             parsed = urlsplit(f"//{authority}")
-            hostname = parsed.hostname
-            port = parsed.port
             if (
-                hostname is None
+                parsed.hostname is None
                 or parsed.username is not None
                 or parsed.password is not None
                 or parsed.path
                 or parsed.query
                 or parsed.fragment
-                or port != self.server.server_port
             ):
-                return False
+                return None
+            return parsed.hostname.rstrip(".").lower(), parsed.port
         except ValueError:
-            return False
+            return None
 
-        hostname = hostname.rstrip(".").lower()
-        if hostname == "localhost":
-            return True
-        try:
-            return ipaddress.ip_address(hostname).is_loopback
-        except ValueError:
-            return False
-
-    def _request_is_local(self) -> bool:
-        # Reject ambiguous duplicate authority headers before validating either.
+    def _request_is_allowed(self) -> bool:
         hosts = self.headers.get_all("Host", [])
-        if len(hosts) != 1 or not self._is_loopback_authority(hosts[0]):
+        if len(hosts) != 1:
+            return False
+        authority = self._parse_authority(hosts[0])
+        if authority is None:
+            return False
+        hostname, port = authority
+        if port not in (None, self.server.server_port):
             return False
 
-        # Browsers send Origin on cross-origin POSTs. Reject remote origins even
-        # though this server deliberately does not enable CORS.
+        configured_hosts = _allowed_hosts()
+        if configured_hosts:
+            if hostname not in configured_hosts:
+                return False
+            allowed_schemes = {"https"}
+        else:
+            # Local mode remains loopback-only unless an exact public host is configured.
+            if port != self.server.server_port:
+                return False
+            if hostname == "localhost":
+                pass
+            else:
+                try:
+                    if not ipaddress.ip_address(hostname).is_loopback:
+                        return False
+                except ValueError:
+                    return False
+            allowed_schemes = {"http"}
+
         origins = self.headers.get_all("Origin", [])
         if len(origins) > 1:
             return False
-        origin = origins[0] if origins else None
-        if origin is None:
+        if not origins:
             return True
         try:
-            parsed_origin = urlsplit(origin)
+            parsed_origin = urlsplit(origins[0])
+            origin_authority = self._parse_authority(parsed_origin.netloc)
         except ValueError:
             return False
         return (
-            parsed_origin.scheme == "http"
-            and not parsed_origin.path
-            and not parsed_origin.query
-            and not parsed_origin.fragment
-            and parsed_origin.username is None
-            and parsed_origin.password is None
-            and self._is_loopback_authority(parsed_origin.netloc)
+            parsed_origin.scheme in allowed_schemes
+            and parsed_origin.path == ""
+            and parsed_origin.query == ""
+            and parsed_origin.fragment == ""
+            and origin_authority is not None
+            and origin_authority[0] == hostname
+            and origin_authority[1] in (None, self.server.server_port)
         )
 
     def do_GET(self) -> None:
-        if not self._request_is_local():
+        # Render's health probe is intentionally independent of the public Host header.
+        if self.path == "/healthz":
+            self._send(200, b"ok", "text/plain; charset=utf-8")
+            return
+        if not self._request_is_allowed():
             self._send(403, b"Forbidden", "text/plain; charset=utf-8")
             return
 
@@ -137,13 +180,16 @@ class PlainvoiceHandler(BaseHTTPRequestHandler):
         self._send(200, content, content_type)
 
     def do_POST(self) -> None:
-        if not self._request_is_local():
-            self._json(403, {"error": "Requests must come from the local Plainvoice editor."})
+        if not self._request_is_allowed():
+            self._json(403, {"error": "This request host or origin is not allowed."})
             return
         if self.path != "/api/review":
             self._json(404, {"error": "Not found"})
             return
-
+        if _rate_limit_exceeded():
+            self.send_header if False else None
+            self._json(429, {"error": "The review service is busy. Wait a minute and try again."})
+            return
         if self.headers.get("Transfer-Encoding") is not None:
             self._json(400, {"error": "Transfer-Encoding is not supported."})
             return
@@ -164,7 +210,6 @@ class PlainvoiceHandler(BaseHTTPRequestHandler):
         if len(content_lengths) != 1:
             self._json(400, {"error": "Exactly one Content-Length header is required."})
             return
-
         raw_length = content_lengths[0].strip()
         if not raw_length.isascii() or not raw_length.isdecimal():
             self._json(400, {"error": "Content-Length must be a non-negative integer."})
@@ -209,7 +254,13 @@ class PlainvoiceHandler(BaseHTTPRequestHandler):
             if draft.count("\n") + 1 > _MAX_LINES:
                 self._json(413, {"error": "Submit no more than 10,000 lines."})
                 return
-            self._json(200, review_text(draft))
+            if not _REVIEW_CONCURRENCY.acquire(blocking=False):
+                self._json(503, {"error": "The review service is at capacity. Try again shortly."})
+                return
+            try:
+                self._json(200, review_text(draft))
+            finally:
+                _REVIEW_CONCURRENCY.release()
         except (UnicodeDecodeError, json.JSONDecodeError, RecursionError):
             self._json(400, {"error": "Request body must be valid UTF-8 JSON."})
         except TimeoutError:
@@ -220,22 +271,24 @@ class PlainvoiceHandler(BaseHTTPRequestHandler):
         self._send(status, body, "application/json; charset=utf-8")
 
     def log_message(self, format: str, *args) -> None:
-        # Keep local draft content out of access logs.
+        # Drafts and request paths are deliberately excluded from application logs.
         return
 
 
 def main() -> int:
-    parser = argparse.ArgumentParser(description="Run the local Plainvoice writing editor.")
-    parser.add_argument("--port", default=8000, type=_port_number, help="Local port (default: 8000)")
+    default_port = os.environ.get("PORT", "8000")
+    parser = argparse.ArgumentParser(description="Run the Plainvoice writing editor.")
+    parser.add_argument("--port", default=default_port, type=_port_number, help="TCP port (default: PORT or 8000)")
     args = parser.parse_args()
-
+    host = os.environ.get("HOST", "127.0.0.1")
     try:
-        server = ThreadingHTTPServer(("127.0.0.1", args.port), PlainvoiceHandler)
+        server = ThreadingHTTPServer((host, args.port), PlainvoiceHandler)
     except OSError as exc:
-        parser.exit(2, f"plainvoice-web: cannot start local server: {exc}\n")
+        parser.exit(2, f"plainvoice-web: cannot start server: {exc}\n")
 
-    print(f"Plainvoice is running at http://127.0.0.1:{args.port}")
-    print("Drafts are reviewed locally by this process. Press Ctrl+C to stop.")
+    mode = "public" if _allowed_hosts() else "local"
+    print(f"Plainvoice ({mode} mode) is listening on {host}:{args.port}")
+    print("Drafts are processed in memory and are not saved by the application.")
     try:
         server.serve_forever()
     except KeyboardInterrupt:
