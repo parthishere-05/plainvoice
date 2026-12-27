@@ -50,7 +50,7 @@ ABSTRACT_SELF_CLAIMS = (
 )
 TRANSITIONS = ("furthermore", "moreover", "additionally", "consequently", "therefore", "ultimately", "overall")
 
-_SENTENCE_BOUNDARY = re.compile(r"(?<=[.!?])\s+(?=[\\"'“‘(]*[A-Z0-9])")
+_SENTENCE_BOUNDARY = re.compile(r"(?<=[.!?])\s+(?=[A-Z0-9])")
 _WORD = re.compile(r"[A-Za-z0-9]+(?:['’][A-Za-z0-9]+)?")
 _NUMBER = re.compile(r"(?<!\w)(?:\d+(?:\.\d+)?%?|₹\s?\d[\d,]*(?:\.\d+)?|\$\s?\d[\d,]*(?:\.\d+)?)(?!\w)")
 
