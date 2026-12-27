@@ -133,13 +133,19 @@ class WebServerTests(unittest.TestCase):
         )
 
     def test_transfer_encoding_is_rejected(self):
-        self.assert_http_error(
-            lambda: self.post(
-                {"text": "hello"},
-                extra_headers={"Transfer-Encoding": "chunked"},
-            ),
-            400,
-        )
+        from http.client import HTTPConnection
+
+        connection = HTTPConnection("127.0.0.1", self.server.server_port, timeout=2)
+        try:
+            connection.putrequest("POST", "/api/review")
+            connection.putheader("Content-Type", "application/json")
+            connection.putheader("Transfer-Encoding", "chunked")
+            connection.endheaders()
+            response = connection.getresponse()
+            self.assertEqual(response.status, 400)
+            response.read()
+        finally:
+            connection.close()
 
     def test_oversized_payload_is_rejected_before_body_is_read(self):
         from http.client import HTTPConnection
