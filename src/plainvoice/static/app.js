@@ -130,11 +130,22 @@ document.querySelector("#clear").addEventListener("click", () => {
   statusPill.textContent = "Waiting";
   draft.focus();
 });
-document.querySelector("#load-sample").addEventListener("click", () => {
+function loadSample() {
   draft.value = "I am passionate about innovation and making a meaningful impact. In today's fast-paced world, technology plays a crucial role in solving problems. I am a hardworking and detail-oriented team player.\n\nFurthermore, I am excited about the opportunity to leverage my skills. I built a small sensor system that sent an alert to my phone when a beam was interrupted.\n\nAdditionally, I completed 3 projects and improved response time by 25%.";
   updateCount();
   invalidateReport();
   draft.focus();
+}
+document.querySelector("#load-sample").addEventListener("click", loadSample);
+document.querySelector("#load-sample-top").addEventListener("click", () => {
+  loadSample();
+  document.querySelector("#draft").scrollIntoView({behavior: "smooth", block: "center"});
+});
+draft.addEventListener("keydown", (event) => {
+  if ((event.ctrlKey || event.metaKey) && event.key === "Enter") {
+    event.preventDefault();
+    reviewDraft();
+  }
 });
 document.querySelector("#copy-report").addEventListener("click", async () => {
   if (!latestReport) return;
@@ -147,9 +158,11 @@ document.querySelector("#copy-report").addEventListener("click", async () => {
   try {
     await navigator.clipboard.writeText(lines.join("\n"));
     button.textContent = "Copied";
+    document.querySelector("#copy-help").textContent = "Review copied to your clipboard.";
     setTimeout(() => { button.textContent = "Copy review"; }, 1600);
   } catch {
     button.textContent = "Copy unavailable";
+    document.querySelector("#copy-help").textContent = "Clipboard access was blocked. You can still select and copy the findings manually.";
   }
 });
 updateCount();
