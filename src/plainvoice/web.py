@@ -13,6 +13,9 @@ from .analyzer import review_text
 
 _STATIC = Path(__file__).with_name("static")
 _MAX_BODY_BYTES = 1_000_000
+_MAX_TEXT_CHARS = 240_000
+_MAX_LINES = 10_000
+_REQUEST_TIMEOUT_SECONDS = 10
 
 
 def _port_number(value: str) -> int:
@@ -30,6 +33,11 @@ class PlainvoiceHandler(BaseHTTPRequestHandler):
     # Avoid exposing the Python runtime version in the Server response header.
     server_version = "Plainvoice"
     sys_version = ""
+
+    def setup(self) -> None:
+        super().setup()
+        # Bound slow/incomplete local requests so worker threads cannot wait forever.
+        self.connection.settimeout(_REQUEST_TIMEOUT_SECONDS)
 
     def _send(self, status: int, body: bytes, content_type: str) -> None:
         self.send_response(status)
@@ -79,13 +87,17 @@ class PlainvoiceHandler(BaseHTTPRequestHandler):
             return False
 
     def _request_is_local(self) -> bool:
-        # Host validation blocks DNS-rebinding requests from arbitrary domains.
-        if not self._is_loopback_authority(self.headers.get("Host", "")):
+        # Reject ambiguous duplicate authority headers before validating either.
+        hosts = self.headers.get_all("Host", [])
+        if len(hosts) != 1 or not self._is_loopback_authority(hosts[0]):
             return False
 
         # Browsers send Origin on cross-origin POSTs. Reject remote origins even
         # though this server deliberately does not enable CORS.
-        origin = self.headers.get("Origin")
+        origins = self.headers.get_all("Origin", [])
+        if len(origins) > 1:
+            return False
+        origin = origins[0] if origins else None
         if origin is None:
             return True
         try:
@@ -175,8 +187,12 @@ class PlainvoiceHandler(BaseHTTPRequestHandler):
                 self._json(400, {"error": "Request body is incomplete."})
                 return
             payload = json.loads(body.decode("utf-8"))
-            if not isinstance(payload, dict) or not isinstance(payload.get("text"), str):
-                self._json(400, {"error": "A text field is required."})
+            if (
+                not isinstance(payload, dict)
+                or set(payload) != {"text"}
+                or not isinstance(payload.get("text"), str)
+            ):
+                self._json(400, {"error": "The request must contain only a string text field."})
                 return
             draft = payload["text"]
             try:
@@ -187,9 +203,17 @@ class PlainvoiceHandler(BaseHTTPRequestHandler):
             if not draft.strip():
                 self._json(400, {"error": "Paste some text before reviewing."})
                 return
+            if len(draft) > _MAX_TEXT_CHARS:
+                self._json(413, {"error": "Submit no more than 240,000 characters."})
+                return
+            if draft.count("\\n") + 1 > _MAX_LINES:
+                self._json(413, {"error": "Submit no more than 10,000 lines."})
+                return
             self._json(200, review_text(draft))
-        except (UnicodeDecodeError, json.JSONDecodeError):
+        except (UnicodeDecodeError, json.JSONDecodeError, RecursionError):
             self._json(400, {"error": "Request body must be valid UTF-8 JSON."})
+        except TimeoutError:
+            self._json(408, {"error": "The request body was not received in time."})
 
     def _json(self, status: int, value: dict[str, object]) -> None:
         body = json.dumps(value, ensure_ascii=False).encode("utf-8")
